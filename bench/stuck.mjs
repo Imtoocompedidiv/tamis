@@ -15,18 +15,25 @@ const patch = (name, pairs) => {
   }
   writeFileSync(url, text);
 };
-patch("port.js", [
-  ["this.last = 0;", "this.last = 0; (self.callers ??= []).push(this);"],
-  ["this.waiting.set(id, { resolve, reject })", "this.waiting.set(id, { resolve, reject, method })"],
-  ["const value = await methods", "(self.work ??= new Map()).set(id, method); const value = await methods"],
-  ["self.postMessage({ id, value }, buffersOf(value));", "self.postMessage({ id, value }, buffersOf(value)); self.work.delete(id);"],
-]);
-patch("source.js", [
-  ["const address = place();", "const address = place(); self.reading = { offset, length, at: 0, buffer: buffer.byteLength };"],
-  ["at += value.length;", "at += value.length; self.reading = { offset, length, at, value: value.length, buffer: buffer.byteLength, back: value.buffer.byteLength };"],
-  ["await stream.cancel();", "self.reading.cancelling = true; await stream.cancel(); self.reading.done = true;"],
-]);
-patch("crew.js", [["let next = 0;", "let next = 0; self.sharing = { count, given: () => next, toJSON: () => ({ count, next, failure: String(failure?.error) }) };"]]);
+const variant = process.env.VARIANT ?? "asis";
+if (variant === "held") {
+  patch("source.js", [
+    ["const stream = openStream(file.slice(offset, offset + length));", "const stream = (self.held = openStream(file.slice(offset, offset + length)));"],
+  ]);
+}
+if (variant === "sync") {
+  patch("source.js", [
+    ["const stream = openStream(file.slice(offset, offset + length));", `if (self.FileReaderSync) {
+      const address = place();
+      for (let at = 0; at < length; at += PIECE) {
+        const piece = new FileReaderSync().readAsArrayBuffer(file.slice(offset + at, Math.min(offset + length, offset + at + PIECE)));
+        new Uint8Array(module.memory, address + at, piece.byteLength).set(new Uint8Array(piece));
+      }
+      return;
+    }
+    const stream = openStream(file.slice(offset, offset + length));`],
+  ]);
+}
 
 const file = resolve(process.argv[2]);
 const server = await serve(0, { folder: dirname(fileURLToPath(import.meta.url)) });
@@ -77,15 +84,13 @@ await run(`(async () => {
   await engine.want({});
   console.log("read");
 })()`);
-run(`engine.want({ sort: { column: opened.names.indexOf("email") } }).then(() => console.log("sorted"), (error) => console.log("failed", String(error)))`);
-for (const wait of [25, 10]) {
-  await new Promise((done) => setTimeout(done, wait * 1000));
-  console.log("after", wait, "more seconds");
-  for (const [session, name] of threads) {
-    const expression = `JSON.stringify({
-      calls: (self.callers ?? []).map(({ waiting }) => [...waiting.values()].map(({ method }) => method)),
-      work: [...(self.work ?? new Map()).values()], reading: self.reading, sharing: self.sharing })`;
-    console.log("state", name, (await send("Runtime.evaluate", { expression, returnByValue: true }, session)).result?.value);
+for (let round = 0; round < 6; round++) {
+  const start = performance.now();
+  const sort = run(`engine.want({ sort: ${round % 2 ? "null" : '{ column: opened.names.indexOf("email") }'}, conditions: ${round % 2 ? '[{ column: 0, test: "contains", operands: ["7"] }]' : "[]"} }).then(() => "done", String)`);
+  const answer = await Promise.race([sort, new Promise((done) => setTimeout(done, 60_000, "STUCK"))]);
+  console.log("round", round, variant, answer, Math.round(performance.now() - start), "ms");
+  if (answer === "STUCK") {
+    break;
   }
 }
 child.kill();
