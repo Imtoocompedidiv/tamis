@@ -259,11 +259,6 @@ pub extern "C" fn advance(len: usize, last: u32) -> u32 {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn in_quotes() -> u32 {
-    with(|session| session.worker.reader.in_quotes().into())
-}
-
-#[unsafe(no_mangle)]
 pub extern "C" fn records() -> u32 {
     with(|session| session.worker.records())
 }

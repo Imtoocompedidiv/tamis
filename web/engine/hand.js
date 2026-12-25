@@ -53,8 +53,10 @@ export class Hand {
 
   /**
    * @param {Stretch} stretch
-   * @param {(passage: number) => Promise<number>} [ask] Receives where the
-   *   stretch leads from each state, and answers the state at its start.
+   * @param {(passage: number, certain: number) => Promise<number>} [ask]
+   *   Receives where the stretch leads from each state, and after how many bytes
+   *   they all led to the same one, -1 if they never did. Answers the state at
+   *   its start.
    * @returns What the task found. Its arrays are only good until the next
    *   stretch, which writes over them.
    */
@@ -65,7 +67,11 @@ export class Hand {
     let length = to - from;
     let at = to;
     await this.read(from, length, () => call.first_room(length));
-    const entry = stretch.entry ?? (await ask(call.survey(length) % 256));
+    let { entry } = stretch;
+    if (entry === undefined) {
+      const survey = call.survey(length);
+      entry = await ask(survey % 256, Math.floor(survey / 256) - 1);
+    }
 
     if (stretch.floor || stretch.ceiling) {
       const { floor = NOTHING, ceiling = NOTHING } = stretch;

@@ -24,7 +24,10 @@ import * as messages from "./messages.js";
 import { sizeOf } from "./source.js";
 import { findRepeated, sortTexts, sortValues } from "./sorting.js";
 
-export const STRETCH = 4 << 20;
+/** Bytes of a stretch. Small files have small ones, to show something sooner. */
+const STRETCH = 4 << 20;
+const SMALLEST_STRETCH = 1 << 20;
+const STRETCHES = 256;
 
 /** Bytes that decide the dialect, and excerpts that decide the histograms. */
 const HEAD = 256 << 10;
@@ -56,10 +59,10 @@ export class Table {
    * @param {import("./hand.js").Hand} means.hand For short tasks.
    * @param {(event: object) => void} [means.tell] Receives what the page shows
    *   while a pass is under way.
-   * @param {number} [means.stretch] Bytes per stretch.
+   * @param {number} [means.stretch] Bytes per stretch, for the tests.
    * @param {number} [means.budget] Bytes for the keys of a sort.
    */
-  constructor({ crew, hand, tell = () => {}, stretch = STRETCH, budget }) {
+  constructor({ crew, hand, tell = () => {}, stretch, budget }) {
     Object.assign(this, { crew, hand, tell, stretch, budget });
     this.wanted = { rules: [], unique: [], conditions: [], sort: null, draft: null };
     /** Part of the wanted state that each layer was made from. */
@@ -111,11 +114,15 @@ export class Table {
     this.plans = await this.sample();
 
     this.stretches = [];
+    const stretch =
+      this.stretch ?? Math.min(STRETCH, SMALLEST_STRETCH * Math.ceil(this.size / STRETCHES / SMALLEST_STRETCH));
     for (let from = this.start; from < this.size; ) {
-      const to = Math.min(this.size, (Math.floor(from / this.stretch) + 1) * this.stretch);
+      const to = Math.min(this.size, (Math.floor(from / stretch) + 1) * stretch);
       this.stretches.push({ from, to, records: 0 });
       from = to;
     }
+    /** Bytes after which each stretch no longer depends on where it starts. */
+    this.surveys = new Int32Array(this.stretches.length).fill(-1);
     /** Stretches indexed so far, without a gap, and their records. */
     this.indexed = 0;
     this.records = 0;
@@ -171,7 +178,8 @@ export class Table {
         try {
           await this[name](controller.signal);
           this.made[name] = key;
-          this.tell({ type: "layer", name, ...this.state() });
+          const { columns, selection, tallies } = this;
+          this.tell({ type: "layer", name, ...this.state(), columns, selection, tallies });
         } catch (error) {
           if (!controller.signal.aborted) throw error;
         }
@@ -217,8 +225,24 @@ export class Table {
     return { delimiter, encoding, recipe: messages.recipe(this.wanted.rules) };
   }
 
+  /** What changes while a pass is under way. */
   state() {
-    return { rows: this.rows, records: this.records - (this.dialect.header ? 1 : 0) };
+    return {
+      rows: this.rows,
+      records: this.records - (this.dialect.header ? 1 : 0),
+      duplicates: this.duplicates?.count ?? 0,
+      mesh: this.mesh(),
+      busy: this.crew.busy.filter((from) => from !== null).map((from) => this.stretches.findIndex((stretch) => stretch.from === from)),
+    };
+  }
+
+  /** Share of the records of each stretch that are shown: 0 to 254, or 255 if it was not read yet. */
+  mesh() {
+    return Uint8Array.from(this.stretches, ({ records, marks }, index) => {
+      if (!marks || index >= this.kept.length) return 255;
+      // A few records among many still show.
+      return Math.ceil((254 * this.kept[index]) / Math.max(1, records));
+    });
   }
 
   // Which records are left.
@@ -399,7 +423,10 @@ export class Table {
     try {
       this.columns = await this.profile("read", 0, signal, {
         stretch: (index) => ({ from: stretches[index].from, to: stretches[index].to, ...(index === 0 && header) }),
-        surveyed: (index, passage) => entries.surveyed(index, passage),
+        surveyed: (index, passage, certain) => {
+          this.surveys[index] = certain;
+          return entries.surveyed(index, passage);
+        },
         settle: (index, { records, marks }) =>
           this.learn(index, { entry: entries.at(index), records, marks: marks.slice() }),
       });

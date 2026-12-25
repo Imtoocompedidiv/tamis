@@ -10,13 +10,13 @@ import { Caller } from "./port.js";
 class RemoteHand {
   constructor(compiled) {
     const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
-    this.caller = new Caller(worker, ({ passage }) => this.asked(passage));
+    this.caller = new Caller(worker, ({ passage, certain }) => this.asked(passage, certain));
     this.ready = this.caller.call("start", [compiled]);
   }
 
-  async asked(passage) {
+  async asked(passage, certain) {
     try {
-      await this.caller.call("answer", [await this.ask(passage)]);
+      await this.caller.call("answer", [await this.ask(passage, certain)]);
     } catch (error) {
       // The stretch before failed, and this one will never start.
       this.caller.fail(error);
@@ -73,6 +73,8 @@ export class Crew {
 
   constructor(hands) {
     this.hands = hands;
+    /** Where the stretch that each hand is reading starts in the file. */
+    this.busy = hands.map(() => null);
   }
 
   async open(description) {
@@ -88,7 +90,8 @@ export class Crew {
    * @param {number} pass.count Number of stretches.
    * @param {(index: number) => import("./hand.js").Stretch | null} pass.stretch
    *   Called when a hand is ready for it. Without one, the pass skips it.
-   * @param {(index: number, passage: number) => Promise<number>} [pass.surveyed]
+   * @param {(index: number, passage: number, certain: number) => Promise<number>} [pass.surveyed]
+   *   Answers the state at the start of a stretch, see `Hand.stretch`.
    * @param {(index: number, result: object, hand: number) => unknown} pass.settle
    *   The hand waits for it before it takes another stretch, and then uses the
    *   arrays of the result again.
@@ -103,12 +106,13 @@ export class Crew {
         await prepared[number];
         const given = stretch(index);
         if (!given) return;
-        const result = await hand.stretch(given, surveyed && ((passage) => surveyed(index, passage)));
+        this.busy[number] = given.from;
+        const result = await hand.stretch(given, surveyed && ((...survey) => surveyed(index, ...survey)));
         signal?.throwIfAborted();
         await settle(index, result, number);
       },
       signal,
-    );
+    ).finally(() => this.busy.fill(null));
     return Promise.all(this.hands.map((hand) => hand.finish()));
   }
 

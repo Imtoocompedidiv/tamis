@@ -132,11 +132,6 @@ impl Reader {
         !self.finished
     }
 
-    /// Whether the last byte seen is between quotes.
-    pub fn in_quotes(&self) -> bool {
-        self.tracker.is_inside()
-    }
-
     /// Finds the ends of fields and records in the next bytes, until there is
     /// enough for a batch.
     fn index(&mut self) {

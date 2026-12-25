@@ -66,5 +66,18 @@ export function keyer({ column, down }, { kind, lowest, highest, ...column_ }, r
   };
 }
 
+/**
+ * Bars of the histograms that the plans prepare, see `Plan` in the engine.
+ * @param {Uint8Array} plans
+ */
+export function scales(plans) {
+  const view = new DataView(plans.buffer, plans.byteOffset, plans.byteLength);
+  return Array.from({ length: plans.length / 40 }, (_, column) => ({
+    low: view.getFloat64(column * 40 + 16, true),
+    step: view.getFloat64(column * 40 + 24, true),
+    bars: Number(view.getBigUint64(column * 40 + 32, true)),
+  }));
+}
+
 /** Keys that are the same for records with the same cells in some columns. */
 export const hashes = (columns) => ({ keyer: line(columns, "", "hashes"), words: 2 });

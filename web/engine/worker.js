@@ -15,8 +15,8 @@ serve({
   prepare: (view, task) => hand.prepare(view, task),
   stretch(stretch, spare) {
     hand.spare = spare;
-    return hand.stretch(stretch, (passage) => {
-      tell({ passage });
+    return hand.stretch(stretch, (passage, certain) => {
+      tell({ passage, certain });
       return new Promise((resolve) => (answer = resolve));
     });
   },

@@ -6,6 +6,7 @@
 import { Crew } from "./crew.js";
 import { writeTable } from "./exporting.js";
 import { Hand } from "./hand.js";
+import { scales } from "./messages.js";
 import { serve, tell } from "./port.js";
 import { Refusal, Table } from "./table.js";
 import { openSinks } from "./sinks.js";
@@ -43,8 +44,8 @@ serve({
       if (error instanceof Refusal) return { refusal: error.reason };
       throw error;
     }
-    const { dialect, names, width, size, stretches } = table;
-    return { dialect, names, width, size, stretches: stretches.length };
+    const { dialect, names, width, size, plans, stretches } = table;
+    return { dialect, names, width, size, scales: scales(plans), stretches: stretches.length };
   },
 
   want: (change) => table.want(change),
