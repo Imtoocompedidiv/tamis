@@ -14,6 +14,7 @@ import { once } from "node:events";
 import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { cpus, tmpdir, totalmem } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
@@ -56,7 +57,7 @@ async function attempt(tool) {
     const answers = {};
     for (const question of QUESTIONS.filter((name) => questions.includes(name))) {
       memory.take();
-      const late = new Promise((resolve) => setTimeout(resolve, PATIENCE, { error: "no answer after ten minutes" }).unref());
+      const late = setTimeout(PATIENCE, { error: "no answer after ten minutes" }, { ref: false });
       const dead = page.waitForEvent("crash").then(() => ({ error: "the tab ran out of memory" }), () => new Promise(() => {}));
       const answer = await Promise.race([page.evaluate((name) => ask(name), question), late, dead]).catch(({ message }) => ({ error: message }));
       answers[question] = { ...answer, peak: memory.take() };
@@ -88,11 +89,18 @@ async function openBrowser() {
   const browser = await chromium.connectOverCDP(address);
   const close = async () => {
     const gone = once(child, "exit");
-    const session = await browser.newBrowserCDPSession();
-    await session.send("Browser.close").catch(() => {});
+    child.kill();
     await gone;
-    // Some of its processes may still be writing there.
-    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+    // Its other processes may still be writing there.
+    for (let tries = 20; ; tries--) {
+      try {
+        rmSync(profile, { recursive: true, force: true });
+        return;
+      } catch (error) {
+        if (tries === 0) throw error;
+        await setTimeout(500);
+      }
+    }
   };
   return { browser, close };
 }
