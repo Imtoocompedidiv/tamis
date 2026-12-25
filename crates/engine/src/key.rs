@@ -184,14 +184,15 @@ pub struct Work {
 const GOES_ON: u8 = 0xff;
 
 /// Bytes of the text in the order of the words, completed with zeros, then one
-/// byte for the number of bytes left, or [`GOES_ON`] when there are more than
-/// the key holds. A text thus comes before those that it begins.
+/// byte: one more than the number of bytes left, or [`GOES_ON`] when there are
+/// more than the key holds. A text thus comes before those that it begins, and
+/// one with nothing left does not become [`LAST`] when the order is reversed.
 fn push_text(rest: &[u8], words: usize, keys: &mut Vec<u64>) {
     let room = words * 8 - 1;
     let mut bytes = [0; 32];
     let held = rest.len().min(room);
     bytes[..held].copy_from_slice(&rest[..held]);
-    bytes[room] = if rest.len() > room { GOES_ON } else { rest.len() as u8 };
+    bytes[room] = if rest.len() > room { GOES_ON } else { rest.len() as u8 + 1 };
     keys.extend(bytes.as_chunks().0[..words].iter().map(|word| u64::from_be_bytes(*word)));
 }
 
@@ -276,6 +277,22 @@ mod tests {
             assert_eq!(
                 sorted(&format!("0\u{1f}down\u{1f}text\u{1f}0\u{1f}{words}"), &cells),
                 ["Zoé", "Évreux-sur-Eure", "évreux", "even", "Eve", "ab", "a", ""]
+            );
+        }
+    }
+
+    #[test]
+    fn a_text_that_begins_all_the_others() {
+        // The three first bytes are skipped, which leaves nothing of the first.
+        for words in ["1", "2", "4"] {
+            let cells = ["", "abc", "", "abcd"];
+            assert_eq!(
+                sorted(&format!("0\u{1f}\u{1f}text\u{1f}3\u{1f}{words}"), &cells),
+                ["abc", "abcd", "", ""]
+            );
+            assert_eq!(
+                sorted(&format!("0\u{1f}down\u{1f}text\u{1f}3\u{1f}{words}"), &cells),
+                ["abcd", "abc", "", ""]
             );
         }
     }

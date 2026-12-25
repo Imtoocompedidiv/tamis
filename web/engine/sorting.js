@@ -430,9 +430,9 @@ async function widthOf(order) {
 
 /** Start of a widest key, as a shorter one holds it, if the text goes on. */
 function beginning(key, words) {
-  const room = words * 8 - 1;
-  // The last byte is the length of the text, or 255 if there is more of it.
-  if (Number(key[WIDEST - 1] & 0xffn) <= room || key.every((word) => word === 0xffff_ffff_ffff_ffffn)) return null;
+  // The last byte is the length of the text and one more, or 255 if it goes on.
+  // As many bytes as the shorter key has, except its own last one, are enough.
+  if (Number(key[WIDEST - 1] & 0xffn) <= words * 8 || key.every((word) => word === 0xffff_ffff_ffff_ffffn)) return null;
   return `${key.subarray(0, words - 1).join()},${key[words - 1] >> 8n}`;
 }
 
