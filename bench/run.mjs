@@ -4,7 +4,7 @@
  *
  *     cargo run --release --package tamis-cli -- generate 1000000000 bench/files/ledger.csv
  *     npm run build && npm ci --prefix bench
- *     node bench/run.mjs bench/files/ledger.csv [--runs 3] [--tools tamis,duckdb] [--write name]
+ *     node bench/run.mjs bench/files/ledger.csv [--runs 3] [--tools tamis,duckdb] [--questions read,sort] [--write name]
  *
  * BROWSER_PATH may give the path of a Chromium. `--write` keeps the results in
  * bench/results, and `node bench/report.mjs` puts them in the README files.
@@ -26,11 +26,16 @@ import { watch } from "./memory.mjs";
 const QUESTIONS = ["read", "count", "filter", "sort", "clean"];
 const TOOLS = ["tamis", "duckdb", "duckdb-threads", "papaparse"];
 /** Without an answer after this long, a tool is stopped. */
-const PATIENCE = 5 * 60_000;
+const PATIENCE = 20 * 60_000;
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { runs: { type: "string", default: "3" }, tools: { type: "string", default: TOOLS.join() }, write: { type: "string" } },
+  options: {
+    runs: { type: "string", default: "3" },
+    tools: { type: "string", default: TOOLS.join() },
+    questions: { type: "string", default: QUESTIONS.join() },
+    write: { type: "string" },
+  },
 });
 const [file] = positionals;
 const folder = dirname(fileURLToPath(import.meta.url));
@@ -55,11 +60,11 @@ async function attempt(tool) {
     await giveFile(page);
     const dead = page.waitForEvent("crash", { timeout: 0 }).then(() => ({ error: "the tab ran out of memory" }), () => new Promise(() => {}));
     const patiently = (work) =>
-      Promise.race([work, dead, setTimeout(PATIENCE, { error: "no answer after five minutes" }, { ref: false })]).catch(({ message }) => ({ error: message }));
+      Promise.race([work, dead, setTimeout(PATIENCE, { error: "no answer after twenty minutes" }, { ref: false })]).catch(({ message }) => ({ error: message }));
     const answers = {};
     const questions = await patiently(page.evaluate((name) => begin(name), tool));
     if (questions.error) return { read: { ...questions, peak: memory.take() } };
-    for (const question of QUESTIONS.filter((name) => questions.includes(name))) {
+    for (const question of values.questions.split(",").filter((name) => questions.includes(name))) {
       memory.take();
       const answer = await patiently(page.evaluate((name) => ask(name), question));
       answers[question] = { ...answer, peak: memory.take() };

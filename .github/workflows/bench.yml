@@ -21,8 +21,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: 1 GB, bytes: 1000000000 }
-          - { name: 2.5 GB, bytes: 2500000000 }
+          - name: 1 GB
+            bytes: 1000000000
+          - name: 2.5 GB
+            bytes: 2500000000
+            options: --tools tamis,duckdb,papaparse
+          # The disk has no room for a cleaned copy of this one.
+          - name: 10 GB
+            bytes: 10000000000
+            options: --tools tamis --questions read,filter,sort --runs 1
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install $RUSTUP_TOOLCHAIN --profile minimal --target wasm32-unknown-unknown
@@ -38,7 +45,7 @@ jobs:
       - name: One thread, against the csv crate
         if: matrix.bytes == 1000000000
         run: cargo run --release --package tamis-cli -- bench bench/files/ledger.csv
-      - run: node bench/run.mjs bench/files/ledger.csv --write "github-${{ matrix.bytes }}"
+      - run: node bench/run.mjs bench/files/ledger.csv ${{ matrix.options }} --write "github-${{ matrix.bytes }}"
         env:
           BROWSER_PATH: /usr/bin/google-chrome
       - uses: actions/upload-artifact@v7
