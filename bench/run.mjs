@@ -26,7 +26,7 @@ import { watch } from "./memory.mjs";
 const QUESTIONS = ["read", "count", "filter", "sort", "clean"];
 const TOOLS = ["tamis", "duckdb", "duckdb-threads", "papaparse"];
 /** Without an answer after this long, a tool is stopped. */
-const PATIENCE = 10 * 60_000;
+const PATIENCE = 5 * 60_000;
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -57,7 +57,7 @@ async function attempt(tool) {
     const answers = {};
     for (const question of QUESTIONS.filter((name) => questions.includes(name))) {
       memory.take();
-      const late = setTimeout(PATIENCE, { error: "no answer after ten minutes" }, { ref: false });
+      const late = setTimeout(PATIENCE, { error: "no answer after five minutes" }, { ref: false });
       const dead = page.waitForEvent("crash").then(() => ({ error: "the tab ran out of memory" }), () => new Promise(() => {}));
       const answer = await Promise.race([page.evaluate((name) => ask(name), question), late, dead]).catch(({ message }) => ({ error: message }));
       answers[question] = { ...answer, peak: memory.take() };
@@ -141,7 +141,8 @@ const median = (numbers) => numbers.sort((a, b) => a - b)[numbers.length >> 1];
 const results = [];
 for (const tool of values.tools.split(",")) {
   const runs = [];
-  for (let run = 0; run < Number(values.runs); run++) runs.push(await attempt(tool));
+  const failed = () => runs.some((run) => Object.values(run).some(({ error }) => error));
+  while (runs.length < Number(values.runs) && !failed()) runs.push(await attempt(tool));
   results.push([tool, runs]);
 }
 plain.close();
@@ -157,7 +158,7 @@ const report = {
       tool,
       Object.fromEntries(
         QUESTIONS.filter((question) => runs[0][question]).map((question) => {
-          const answers = runs.map((run) => run[question]);
+          const answers = runs.flatMap((run) => run[question] ?? []);
           const { error } = answers.find((answer) => answer.error) ?? {};
           const peak = Math.max(...answers.map((answer) => answer.peak));
           return [question, error ? { error, peak } : { ms: Math.round(median(answers.map(({ ms }) => ms))), peak }];
