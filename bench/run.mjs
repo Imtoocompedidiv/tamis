@@ -53,16 +53,18 @@ async function attempt(tool) {
     memory = watch(await processOf(browser, page));
     await memory.first;
     await giveFile(page);
-    const questions = await page.evaluate((name) => begin(name), tool);
+    const dead = page.waitForEvent("crash", { timeout: 0 }).then(() => ({ error: "the tab ran out of memory" }), () => new Promise(() => {}));
+    const patiently = (work) =>
+      Promise.race([work, dead, setTimeout(PATIENCE, { error: "no answer after five minutes" }, { ref: false })]).catch(({ message }) => ({ error: message }));
     const answers = {};
+    const questions = await patiently(page.evaluate((name) => begin(name), tool));
+    if (questions.error) return { read: { ...questions, peak: memory.take() } };
     for (const question of QUESTIONS.filter((name) => questions.includes(name))) {
       memory.take();
-      const late = setTimeout(PATIENCE, { error: "no answer after five minutes" }, { ref: false });
-      const dead = page.waitForEvent("crash").then(() => ({ error: "the tab ran out of memory" }), () => new Promise(() => {}));
-      const answer = await Promise.race([page.evaluate((name) => ask(name), question), late, dead]).catch(({ message }) => ({ error: message }));
+      const answer = await patiently(page.evaluate((name) => ask(name), question));
       answers[question] = { ...answer, peak: memory.take() };
       console.log(tool, question, answer.error ?? `${Math.round(answer.ms)} ms`, `${Math.round(answers[question].peak / 1e6)} MB`);
-      if (answer.error && !answer.ms) break;
+      if (answer.error) break;
     }
     return answers;
   } finally {
@@ -89,7 +91,7 @@ async function openBrowser() {
   const browser = await chromium.connectOverCDP(address);
   const close = async () => {
     const gone = once(child, "exit");
-    child.kill();
+    child.kill("SIGKILL");
     await gone;
     // Its other processes may still be writing there.
     for (let tries = 20; ; tries--) {

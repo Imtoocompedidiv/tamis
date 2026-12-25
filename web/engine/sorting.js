@@ -55,10 +55,12 @@ const LEAST = 4 * (WIDEST * 8 + 8);
  * @param {Order} order
  * @returns {Promise<Uint32Array>} Numbers of the records.
  */
-export async function sortValues(order) {
-  const records = new Uint32Array(order.total);
-  await new Sorter(order).run((from, part) => records.set(part, from));
-  return records;
+export function sortValues(order) {
+  return withSorter(order, async (sorter) => {
+    const records = new Uint32Array(order.total);
+    await sorter.run((from, part) => records.set(part, from));
+    return records;
+  });
 }
 
 /**
@@ -70,12 +72,13 @@ export async function sortValues(order) {
  */
 export async function sortTexts({ texts, ascending, ...order }) {
   const words = await widthOf({ ...order, keyer: ascending(WIDEST), words: WIDEST });
-  const sorter = new Sorter({ ...order, keyer: texts(words), words });
-  const records = new Uint32Array(order.total);
-  const ties = maskFor(order.total);
-  await sorter.run(keepIn(records, ties));
-  for (let depth = 1; await sorter.settleTies(depth, records, ties); depth++);
-  return records;
+  return withSorter({ ...order, keyer: texts(words), words }, async (sorter) => {
+    const records = new Uint32Array(order.total);
+    const ties = maskFor(order.total);
+    await sorter.run(keepIn(records, ties));
+    for (let depth = 1; await sorter.settleTies(depth, records, ties); depth++);
+    return records;
+  });
 }
 
 /**
@@ -85,8 +88,20 @@ export async function sortTexts({ texts, ascending, ...order }) {
  * @param {Order} order
  * @param {(record: number) => void} each
  */
-export async function findRepeated(order, each) {
-  await new Sorter(order).run((_, records, ties) => forEachBit(ties, (index) => each(records[index])));
+export function findRepeated(order, each) {
+  return withSorter(order, (sorter) => sorter.run((_, records, ties) => forEachBit(ties, (index) => each(records[index]))));
+}
+
+/** Gives the keys back as soon as the work is done. */
+async function withSorter(order, work) {
+  const sorter = new Sorter(order);
+  try {
+    return await work(sorter);
+  } finally {
+    // Otherwise they wait for the garbage collector, next to those of the
+    // pass that follows. Older browsers do without.
+    sorter.arena.transfer?.(0);
+  }
 }
 
 /** Writes the parts of an order in their place, with their ties. */
