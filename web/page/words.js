@@ -226,6 +226,7 @@ const fr = {
   measureMemory: "Mémoire des modules WebAssembly",
   measureCertain: (count, all, bytes) =>
     `${count} tranches sur ${all} ont su seules si elles commençaient entre guillemets, la moitié d'entre elles en moins de ${bytes} octets.`,
+  measureFictional: "Le registre fictif est écrit pendant sa lecture, ce qui la ralentit. Un vrai fichier se lit plus vite.",
   code: "Code, méthode et mesures sur GitHub",
 
   // What can go wrong.
@@ -462,6 +463,7 @@ const en = {
   measureMemory: "Memory of the WebAssembly modules",
   measureCertain: (count, all, bytes) =>
     `${count} stretches out of ${all} could tell alone whether they started between quotes, half of them in less than ${bytes} bytes.`,
+  measureFictional: "The fictional ledger is written while it is read, which slows the reading. A real file reads faster.",
   code: "Code, method and measurements on GitHub",
 
   refusals: {

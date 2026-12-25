@@ -39,6 +39,8 @@ export class Session {
     this.counts = null;
     /** The pass under way and how far it is. */
     this.step = null;
+    /** Requests that the engine has not finished answering. */
+    this.waiting = 0;
     /** Passes done, with their time. */
     this.done = [];
     /** Changes whenever the rows on screen must be asked again. */
@@ -55,10 +57,12 @@ export class Session {
     this.problem = null;
     this.forget();
     const attempt = (this.attempt = Symbol(about.name));
+    this.waiting++;
     this.onChange();
     try {
       const opened = await this.engine.open(source, chosen);
       if (this.attempt !== attempt) return;
+      this.waiting--;
       if (opened.refusal) {
         this.problem = { refusal: opened.refusal, name: about.name };
       } else {
@@ -66,7 +70,7 @@ export class Session {
         this.want({});
       }
     } catch (error) {
-      this.fail(error);
+      if (this.attempt === attempt) this.fail(error);
     }
     this.onChange();
   }
@@ -75,10 +79,18 @@ export class Session {
   want(change) {
     Object.assign(this.wanted, change);
     if (Object.keys(change).some((key) => key !== "draft")) this.epoch++;
-    const { file } = this;
-    this.engine.want(change).catch((error) => {
-      if (this.file === file) this.fail(error);
-    });
+    const { attempt } = this;
+    const answered = (settle) => (error) => {
+      if (this.attempt === attempt) settle(error);
+    };
+    this.waiting++;
+    this.engine.want(change).then(
+      answered(() => {
+        this.waiting--;
+        this.onChange();
+      }),
+      answered((error) => this.fail(error)),
+    );
     this.onChange();
   }
 
@@ -87,6 +99,7 @@ export class Session {
     if (error?.reason) this.problem = { refusal: error.reason, name: this.file?.name };
     else this.problem = { failure: error?.name === "NotReadableError" || error?.name === "NotFoundError" ? "changed" : "unknown" };
     this.step = null;
+    this.waiting = 0;
     this.onChange();
   }
 
@@ -101,15 +114,21 @@ export class Session {
     } else {
       const { name, ms, columns, selection, tallies } = event;
       Object.assign(this, { columns, selection, tallies, step: null });
-      if (ms > 1) this.done.push({ name, ms });
+      // The others take no time when they have nothing to do.
+      if (name === "readFirst" || ms > 1) this.done.push({ name, ms });
       if (MOVING.includes(name)) this.epoch++;
     }
     this.onChange();
   }
 
-  /** Time of the first pass, once it is over. */
-  get reading() {
-    return this.done.find(({ name }) => name === "readFirst")?.ms;
+  /** The first pass once it is over, with its time. */
+  get firstPass() {
+    return this.done.find(({ name }) => name === "readFirst");
+  }
+
+  /** Bytes per second of a pass, unless the file is too small to tell. */
+  rateOf({ ms }) {
+    return this.file.size > 1e6 && ms > 1 ? (this.file.size / ms) * 1000 : null;
   }
 
   /** @param {number} column */

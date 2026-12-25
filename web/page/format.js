@@ -46,6 +46,7 @@ export function size(bytes) {
 }
 
 export function duration(ms) {
+  if (ms < 1) return "< 1\u00a0ms";
   if (ms < 1000) return `${count(ms)}\u00a0ms`;
   return `${formatter({ minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(ms / 1000)}\u00a0s`;
 }

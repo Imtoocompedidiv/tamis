@@ -50,7 +50,7 @@ export class Exporter {
         {},
         writing || this.starting
           ? button(text.stop, () => session.engine.cancelExport(), { "data-key": "stop" })
-          : button(text.write, () => this.write(), { className: "main", "data-key": "write", disabled: !session.reading }),
+          : button(text.write, () => this.write(), { className: "main", "data-key": "write", disabled: !session.firstPass }),
       ),
       this.result && this.outcome(this.result),
     ];

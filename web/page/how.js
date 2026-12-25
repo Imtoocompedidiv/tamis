@@ -22,12 +22,13 @@ export function howPanel(session, figures) {
             "tbody",
             {},
             // A sort goes over the file several times, so its rate means nothing.
-            done.map(({ name, ms }) => line(text.stepDone[name], format.duration(ms), ["readFirst", "filter"].includes(name) && `${format.size((file.size / ms) * 1000)}/s`)),
+            done.map(({ name, ms }) => line(text.stepDone[name], format.duration(ms), ["readFirst", "filter"].includes(name) && session.rateOf({ ms }) && `${format.size(session.rateOf({ ms }))}/s`)),
             line(text.measureThreads, format.count(threads)),
             figures && line(text.measureMemory, format.size(figures.memory)),
           ),
         ),
         figures && certainty(figures.surveys),
+        file.fictional && el("p.note", {}, text.measureFictional),
       ),
     el("p", {}, el("a", { href: "https://github.com/Imtoocompedidiv/tamis" }, text.code)),
   ];

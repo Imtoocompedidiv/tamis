@@ -73,7 +73,8 @@ export class Grid {
 
   /** Follows the session. */
   update() {
-    const { file, rows, epoch, step } = this.session;
+    const { file, rows, epoch, waiting } = this.session;
+    this.element.setAttribute("aria-busy", String(waiting > 0));
     if (file !== this.file) {
       this.forget();
       this.file = file;
@@ -93,7 +94,7 @@ export class Grid {
     this.corner.textContent = number;
     this.epoch = epoch;
     this.empty.textContent = noRows;
-    this.empty.hidden = rows > 0 || step !== null || !this.session.reading;
+    this.empty.hidden = rows > 0 || waiting > 0;
     this.headsDrawn = null;
     this.draw();
   }
@@ -138,9 +139,9 @@ export class Grid {
     if (!this.file) return;
     this.scroll.resize(this.session.rows * ROW, this.view);
     const { first, last } = this.visible;
-    this.request(first, last);
-    this.drawHeads();
     const [from, to] = [Math.max(0, first - MORE_ROWS), Math.min(this.session.rows, last + MORE_ROWS)];
+    this.request(from, to);
+    this.drawHeads();
     const columns = this.columnsInView();
     for (const [place, row] of this.rows) {
       if (place < from || place >= to) {

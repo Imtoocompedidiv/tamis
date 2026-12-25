@@ -63,7 +63,7 @@ function draw() {
 /** The plate of the sieve: what is known of the file. */
 function drawPlate() {
   const text = words();
-  const { file, records, reading, threads } = session;
+  const { file, records, firstPass, threads } = session;
   const field = (name, value, more) => el("div", {}, el("dt", {}, name), el("dd", {}, value, more));
   $("plate").hidden = !file;
   if (!file) return;
@@ -75,8 +75,14 @@ function drawPlate() {
     field(text.rows, format.count(records)),
     field(text.columnsCount, format.count(file.width)),
     field(text.written, button(`${text.delimiters[dialect.delimiter]}, ${text.encodings[dialect.encoding]}`, (event) => openPanel("dialect", event), { className: "plain", "data-key": "dialect" })),
-    reading !== undefined && field(text.speed, text.speedText(format.duration(reading), format.size((file.size / reading) * 1000), threads)),
+    firstPass && field(text.speed, speedOf(firstPass, threads)),
   );
+}
+
+function speedOf(pass, threads) {
+  const time = format.duration(pass.ms);
+  const rate = session.rateOf(pass);
+  return rate ? words().speedText(time, format.size(rate), threads) : time;
 }
 
 function drawStatus() {
