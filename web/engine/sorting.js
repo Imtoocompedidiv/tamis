@@ -27,6 +27,8 @@ const EXCERPTS = 256;
 const WIDEST = 4;
 /** Tied records whose deeper keys are read in the same pass. */
 const TIED = 1 << 21;
+/** Bytes for a few of the widest keys, however small the budget or the table. */
+const LEAST = 4 * (WIDEST * 8 + 8);
 
 /**
  * Keys of a stretch that are in range, in order, and their records.
@@ -105,9 +107,9 @@ class Sorter {
     Object.assign(this, order);
     const size = this.words * 8 + 4;
     const { budget = BUDGET } = order;
-    arena ??= new ArrayBuffer(Math.ceil(Math.min(budget, this.total * size) / 8 + 1) * 8);
+    arena ??= new ArrayBuffer(Math.max(LEAST, Math.ceil(Math.min(budget, this.total * size) / 8) * 8));
     this.arena = arena;
-    this.capacity = Math.max(1, Math.floor((arena.byteLength - 4) / size));
+    this.capacity = Math.floor(arena.byteLength / size);
     this.keys = new BigUint64Array(arena, 0, this.capacity * this.words);
     this.records = new Uint32Array(arena, this.keys.byteLength, this.capacity);
     /** Arrays of merged buckets, to be used again. */

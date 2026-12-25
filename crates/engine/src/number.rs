@@ -124,6 +124,7 @@ pub fn read(text: &str, comma: Comma) -> Option<Number> {
                 if let Some(after) = rest.strip_prefix(sign) {
                     currency = Some(*meaning);
                     rest = after.trim_start_matches(is_space);
+                    break;
                 }
             }
         }
@@ -133,6 +134,7 @@ pub fn read(text: &str, comma: Comma) -> Option<Number> {
             if let Some(before) = rest.strip_suffix(sign) {
                 currency = Some(*meaning);
                 rest = before.trim_end_matches(is_space);
+                break;
             }
         }
     }

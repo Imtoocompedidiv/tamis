@@ -1,0 +1,154 @@
+{
+  "excel-french.csv": {
+    "what": "Saved by a French Excel: semicolons, Windows-1252, no-break spaces and a euro sign that Latin-1 does not have.",
+    "delimiter": ";",
+    "encoding": "windows-1252",
+    "header": true,
+    "records": 4
+  },
+  "excel-unicode.csv": {
+    "what": "A byte order mark before the first name, which must not become part of it.",
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "header": true,
+    "records": 4
+  },
+  "old-mac.csv": {
+    "what": "Lines that end with a carriage return alone.",
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "header": true,
+    "records": 4
+  },
+  "lines-in-cells.csv": {
+    "what": "Addresses on several lines, with every kind of line end inside the quotes.",
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "header": true,
+    "records": 5
+  },
+  "inches.csv": {
+    "what": "Quotes in the middle of a cell that nobody meant as quotes.",
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "header": true,
+    "records": 5
+  },
+  "text-after-quotes.csv": {
+    "what": "Something between the closing quote and the comma: it still belongs to the cell.",
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "header": true,
+    "records": 4
+  },
+  "never-closed.csv": {
+    "what": "A quote that is opened on line three and closed nowhere: the rest of the file is one cell.",
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "header": true,
+    "records": 3
+  },
+  "ragged.csv": {
+    "what": "Lines with too few or too many cells, blank lines, and a delimiter at the end of some.",
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "header": true,
+    "records": 7
+  },
+  "space-before-quote.csv": {
+    "what": "A space before the quote, which makes it an ordinary character: the comma then separates.",
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "header": true,
+    "records": 4
+  },
+  "json-in-cells.csv": {
+    "what": "JSON in cells, hence quotes doubled everywhere.",
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "header": true,
+    "records": 4
+  },
+  "mixed-line-ends.csv": {
+    "what": "Files glued together from several systems.",
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "header": true,
+    "records": 6
+  },
+  "tabs.tsv": {
+    "what": "Tabulations, with commas and quotes that mean nothing.",
+    "delimiter": "\t",
+    "encoding": "utf-8",
+    "header": true,
+    "records": 4
+  },
+  "pipes.csv": {
+    "what": "Vertical bars, around numbers with decimal commas.",
+    "delimiter": "|",
+    "encoding": "utf-8",
+    "header": true,
+    "records": 4
+  },
+  "decimal-commas.csv": {
+    "what": "As many commas as semicolons, but the commas are decimals.",
+    "delimiter": ";",
+    "encoding": "utf-8",
+    "header": false,
+    "records": 3
+  },
+  "wrong-byte.csv": {
+    "what": "One cell in Windows-1252 in the middle of a UTF-8 file.",
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "header": true,
+    "records": 7
+  },
+  "other-line-breaks.csv": {
+    "what": "Characters that some programs take for line ends: vertical tabulation, form feed, NEL, U+2028.",
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "header": true,
+    "records": 6
+  },
+  "nothing-in-cells.csv": {
+    "what": "Lines of commas, one blank cell in quotes, one line that is only a quoted nothing.",
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "header": true,
+    "records": 5
+  },
+  "one-cell.csv": {
+    "what": "A single cell without a line end.",
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "header": true,
+    "records": 1
+  },
+  "only-names.csv": {
+    "what": "Names of columns and nothing under them.",
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "header": true,
+    "records": 1
+  },
+  "long-cell.csv": {
+    "what": "A cell of 68 kilobytes with quotes and line ends, longer than the distance between two marks of the index.",
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "header": true,
+    "records": 3
+  },
+  "utf-16.csv": {
+    "what": "What Excel calls Unicode text.",
+    "refusal": "utf-16"
+  },
+  "empty.csv": {
+    "what": "No byte at all.",
+    "refusal": "empty"
+  },
+  "not-text.csv": {
+    "what": "A picture with the wrong extension.",
+    "refusal": "binary"
+  }
+}

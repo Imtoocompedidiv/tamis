@@ -6,9 +6,9 @@
 import { maskFor, setBit } from "./bits.js";
 import { mergeTallies } from "./table.js";
 
-/** Bytes of new text held at once when the rows are sorted. */
+/** Bytes of the file whose text is held at once when the rows are sorted. */
 const SEGMENT = 48 << 20;
-/** Bytes read at once from a record that is copied as it is. */
+/** Bytes written at once then, or read from a record copied as it is. */
 const PIECE = 4 << 20;
 
 const encoder = new TextEncoder();
@@ -79,7 +79,7 @@ class Writer {
         count: stretches.length,
         stretch: (index) => {
           const given = masks(index);
-          if (!given) turns[index].promise.then(turns[index + 1].resolve);
+          if (!given) turns[index].promise.then(turns[index + 1].resolve, () => {});
           return given;
         },
         settle: async (index, { text, ends, copies, journal }) => {
@@ -112,12 +112,18 @@ class Writer {
    * many of the next ones as can be held.
    */
   async sorted() {
-    const { order, size, records } = this.table;
-    const count = Math.max(1, Math.floor((SEGMENT * records) / size));
+    const { table } = this;
+    const { order } = table;
+    this.gathered = new Uint8Array(0);
     const tallies = [];
-    for (let from = 0; from < order.length; from += count) {
-      tallies.push(...(await this.segment(order.subarray(from, from + count), from / order.length)));
-    }
+    let from = 0;
+    do {
+      let to = from;
+      let size = 0;
+      while (to < order.length && size < SEGMENT) size += table.sizeOf(order[to++]);
+      tallies.push(...(await this.segment(order.subarray(from, to), from / order.length)));
+      from = to;
+    } while (from < order.length);
     return tallies;
   }
 
@@ -137,10 +143,11 @@ class Writer {
       wanted.at(-1).places.push(both % records.length);
     }
 
-    /** Text of each row: a result, and where it is in its text. */
-    const lengths = new Uint32Array(records.length);
-    const results = [];
+    /** Where the text of each row is among what is gathered. */
+    const starts = new Float64Array(records.length);
+    const ends = new Float64Array(records.length);
     const copies = new Map();
+    let held = 0;
     let settled = 0;
     const tallies = await crew.pass({
       view: table.view,
@@ -153,8 +160,12 @@ class Writer {
       },
       settle: async (at, result) => {
         const { index, places } = wanted[at];
-        results[at] = result;
-        places.forEach((place, row) => (lengths[place] = result.ends[row] - (result.ends[row - 1] ?? 0)));
+        this.gather(result.text, held);
+        places.forEach((place, row) => {
+          starts[place] = held + (result.ends[row - 1] ?? 0);
+          ends[place] = held + result.ends[row];
+        });
+        held += result.text.length;
         for (const [row, ...range] of triples(result.copies)) copies.set(places[row], [index, range]);
         if (result.journal?.length) await this.journal.write(result.journal);
         this.progress(done + ((++settled / wanted.length) * records.length) / order.length);
@@ -162,21 +173,39 @@ class Writer {
       signal: this.signal,
     });
 
-    const starts = new Float64Array(records.length + 1);
-    lengths.forEach((length, place) => (starts[place + 1] = starts[place] + length));
-    const out = new Uint8Array(starts.at(-1));
-    results.forEach(({ text, ends }, at) => {
-      wanted[at].places.forEach((place, row) => out.set(text.subarray(ends[row - 1] ?? 0, ends[row]), starts[place]));
-      results[at] = null;
-    });
-    let from = 0;
-    for (const [place, [index, range]] of [...copies].sort((a, b) => a[0] - b[0])) {
-      await this.sink.write(out.subarray(from, starts[place]));
-      await this.copy(index, range);
-      from = starts[place];
+    const block = new Uint8Array(PIECE);
+    let filled = 0;
+    const flush = async () => {
+      await this.sink.write(block.subarray(0, filled));
+      filled = 0;
+    };
+    for (let place = 0; place < records.length; place++) {
+      if (copies.has(place)) {
+        await flush();
+        await this.copy(...copies.get(place));
+      }
+      const text = this.gathered.subarray(starts[place], ends[place]);
+      if (filled + text.length > block.length) await flush();
+      if (text.length > block.length) {
+        await this.sink.write(text);
+      } else {
+        block.set(text, filled);
+        filled += text.length;
+      }
     }
-    await this.sink.write(out.subarray(from));
+    await flush();
     return tallies;
+  }
+
+  /** Keeps a text, in the same memory from one segment to the next. */
+  gather(text, at) {
+    const needed = at + text.length;
+    if (needed > this.gathered.length) {
+      const larger = new Uint8Array(needed + (needed >> 2));
+      larger.set(this.gathered.subarray(0, at));
+      this.gathered = larger;
+    }
+    this.gathered.set(text, at);
   }
 
   /** Copies a record that starts in a stretch, and may end in another one. */

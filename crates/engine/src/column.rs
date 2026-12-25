@@ -7,7 +7,7 @@
 use crate::bytes::{Reader, Writer};
 use crate::date::Order;
 use crate::distinct::Distinct;
-use crate::frequent::{Facts, Frequent, SHOWN};
+use crate::frequent::{Facts, Frequent, Item, SHOWN, most_seen};
 use crate::hash::hash;
 use crate::json::Json;
 use crate::number::Comma;
@@ -187,7 +187,9 @@ impl Column {
         let bar = self.plan.scale.map_or(0, |scale| scale.place(reading.number));
         let facts = Facts { kind: reading.kind, remarks: reading.remarks, bar, number: reading.number };
         self.longest = self.longest.max(cell.len());
-        self.distinct.insert(hash);
+        if reading.kind != Kind::Empty {
+            self.distinct.insert(hash);
+        }
         self.frequent.insert(hash, cell, facts, |facts, times| self.gone.add(facts, times));
     }
 
@@ -284,10 +286,15 @@ impl Summary {
         &self.column.gone
     }
 
+    /// The values known, without the empty ones.
+    fn values(&self) -> impl Iterator<Item = Item<'_>> {
+        self.column.frequent.items().filter(|item| item.facts.kind != Kind::Empty)
+    }
+
     /// Number of distinct values, and whether it is exact.
     pub fn distinct(&self) -> (f64, bool) {
         match self.column.frequent.is_exact() {
-            true => (self.column.frequent.len() as f64, true),
+            true => (self.values().count() as f64, true),
             false => (self.column.distinct.estimate().round(), false),
         }
     }
@@ -378,7 +385,7 @@ impl Summary {
                 _ => json.null(),
             }
             json.key("top").array(|json| {
-                for item in self.column.frequent.top(TOP) {
+                for item in most_seen(self.values(), TOP) {
                     let mut scratch = String::new();
                     json.object(|json| {
                         json.key("text").string(text::decode(item.text, self.column.encoding, &mut scratch));

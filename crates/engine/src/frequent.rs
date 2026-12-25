@@ -175,14 +175,6 @@ impl Frequent {
         })
     }
 
-    /// The `most` values seen the most often, in a stable order.
-    pub fn top(&self, most: usize) -> Vec<Item<'_>> {
-        let mut items: Vec<Item> = self.items().collect();
-        items.sort_unstable_by(|a, b| b.seen.cmp(&a.seen).then(a.text.cmp(b.text)));
-        items.truncate(most);
-        items
-    }
-
     pub fn write(&self, out: &mut Writer) {
         out.number(self.error);
         out.number(self.len as u64);
@@ -227,4 +219,12 @@ impl Frequent {
         }
         Some(())
     }
+}
+
+/// The `most` values seen the most often, in a stable order.
+pub fn most_seen<'a>(items: impl Iterator<Item = Item<'a>>, most: usize) -> Vec<Item<'a>> {
+    let mut items: Vec<Item> = items.collect();
+    items.sort_unstable_by(|a, b| b.seen.cmp(&a.seen).then(a.text.cmp(b.text)));
+    items.truncate(most);
+    items
 }

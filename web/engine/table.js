@@ -309,6 +309,15 @@ export class Table {
     return low;
   }
 
+  /** Bytes of a record, about: the mean between the two marks around it. */
+  sizeOf(record) {
+    const { from, to, base, records, marks } = this.stretches[this.stretchOf(record)];
+    const mark = lastMark(marks, record - base);
+    const last = mark + 2 >= marks.length;
+    const [next, end] = last ? [records, to - from] : [marks[mark + 2], marks[mark + 3]];
+    return (end - marks[mark + 1]) / (next - marks[mark]);
+  }
+
   // Text of the records.
 
   /**

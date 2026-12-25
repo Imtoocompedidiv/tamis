@@ -1,4 +1,7 @@
-/** Masks of records: one bit each, the lowest bit of a byte first. */
+/**
+ * Masks of records: one bit each, the lowest bit of a byte first. A mask may be
+ * shorter than what it is about: the bits that are not there are zeros.
+ */
 
 const COUNTS = Uint8Array.from({ length: 256 }, (_, byte) => byte.toString(2).replaceAll("0", "").length);
 
@@ -20,19 +23,10 @@ export function countBits(bits) {
   return count;
 }
 
-/** Index of the set bit that has `rank` others before it. */
-export function selectBit(bits, rank) {
-  let byte = 0;
-  while (rank >= COUNTS[bits[byte]]) rank -= COUNTS[bits[byte++]];
-  for (let bit = 0; ; bit++) {
-    if ((bits[byte] >> bit) & 1 && rank-- === 0) return byte * 8 + bit;
-  }
-}
-
 /** Number of set bits before `index`. */
 export function rankBit(bits, index) {
   let count = 0;
-  for (let byte = 0; byte < index >> 3; byte++) count += COUNTS[bits[byte]];
+  for (let byte = 0; byte < Math.min(bits.length, index >> 3); byte++) count += COUNTS[bits[byte]];
   return count + COUNTS[(bits[index >> 3] ?? 0) & ((1 << (index & 7)) - 1)];
 }
 

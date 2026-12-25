@@ -66,7 +66,8 @@ impl Keyer {
                 Keying::Text { skip: number(0)?, words: number(1).filter(|words| (1..=4).contains(words))? }
             }
             "ranks" => {
-                let ranks = settings.iter().map(|pair| {
+                // Nothing is written for a column without values.
+                let ranks = settings.iter().filter(|pair| !pair.is_empty()).map(|pair| {
                     let (hash, rank) = pair.split_once(':')?;
                     Some((u64::from_str_radix(hash, 16).ok()?, rank.parse().ok()?))
                 });

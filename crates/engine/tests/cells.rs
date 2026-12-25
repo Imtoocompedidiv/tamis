@@ -21,6 +21,36 @@ fn every_short_file_cut_everywhere() {
     }
 }
 
+/// The files with a quirk each, cut at every byte. The page finds how they are
+/// written, which is checked by `tests/compare.py`.
+#[test]
+fn corpus_cut_at_every_byte() {
+    let corpus = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/corpus");
+    let mut files = 0;
+    for entry in std::fs::read_dir(corpus).expect("the corpus") {
+        let path = entry.expect("a file").path();
+        let file = std::fs::read(&path).expect("a file");
+        if path.extension().is_some_and(|extension| extension == "json") {
+            continue;
+        }
+        // The crate leaves out the byte order mark, like the page.
+        let file = file.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&file);
+        let step = 1 + file.len() / 1000;
+        for delimiter in *b",;\t|" {
+            let expected = reference(file, delimiter);
+            for cut in (0..=file.len()).step_by(step) {
+                assert_eq!(
+                    cells_in_chunks(file, delimiter, &[cut], 1 << 16),
+                    expected,
+                    "{path:?} cut at {cut}"
+                );
+            }
+        }
+        files += 1;
+    }
+    assert!(files > 20);
+}
+
 /// Longer files, against the edges of the 64-byte blocks.
 #[test]
 fn random_files_cut_at_random() {

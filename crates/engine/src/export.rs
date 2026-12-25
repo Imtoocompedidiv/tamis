@@ -124,6 +124,8 @@ impl Cleaner {
                 changed |= outcome == Outcome::Changed;
                 self.tallies[rule].note(outcome, number, column, before, after);
             });
+            // A rule can undo what another one did.
+            changed = changed && self.text != original;
             if let Some((journal, names)) = &mut journal
                 && changed
             {
