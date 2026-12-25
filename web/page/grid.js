@@ -61,6 +61,8 @@ export class Grid {
     this.figures = [];
     /** Blocks of rows received, by number, for the epoch they were asked in. */
     this.blocks = new Map();
+    /** Blocks asked for and still to come. */
+    this.pending = 0;
     /** Cell under the keyboard: a row of -1 is the head. */
     this.active = { row: -1, column: 0 };
     this.clearRows();
@@ -74,7 +76,6 @@ export class Grid {
   /** Follows the session. */
   update() {
     const { file, rows, epoch, waiting } = this.session;
-    this.element.setAttribute("aria-busy", String(waiting > 0));
     if (file !== this.file) {
       this.forget();
       this.file = file;
@@ -97,6 +98,11 @@ export class Grid {
     this.empty.hidden = rows > 0 || waiting > 0;
     this.headsDrawn = null;
     this.draw();
+  }
+
+  /** Whether what is on screen is about to change. */
+  tellBusy() {
+    this.element.setAttribute("aria-busy", String(this.session.waiting > 0 || this.pending > 0));
   }
 
   /** Where each column starts. */
@@ -226,18 +232,27 @@ export class Grid {
       if (known && known.epoch === epoch && known.asked >= size) continue;
       this.blocks.delete(block);
       this.blocks.set(block, { epoch, asked: size, rows: known?.rows ?? [] });
+      this.pending++;
       this.session.engine.window(block * BLOCK, block * BLOCK + size).then(
         (rows) => {
-          if (this.file !== file || this.epoch !== epoch) return;
+          if (this.file !== file) return;
+          this.pending--;
+          this.tellBusy();
+          if (this.epoch !== epoch) return;
           const kept = this.blocks.get(block);
           if (kept) kept.rows = rows;
           if (!this.measured && rows.length) this.measure(rows);
           this.draw();
           this.tellCell();
         },
-        (error) => this.file === file && this.session.fail(error),
+        (error) => {
+          if (this.file !== file) return;
+          this.pending--;
+          this.session.fail(error);
+        },
       );
     }
+    this.tellBusy();
     while (this.blocks.size > MOST_BLOCKS) this.blocks.delete(this.blocks.keys().next().value);
   }
 

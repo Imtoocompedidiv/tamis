@@ -137,7 +137,8 @@ def random_date(draw):
 def random_text(draw):
     return draw.choice([
         lambda: draw.choice(WORDS), lambda: draw.choice(AWKWARD), lambda: " ".join(draw.choices(WORDS, k=3)),
-        lambda: "the same beginning, then " + "x" * draw.randrange(40) + draw.choice("ab"),
+        # A column with a very long cell is sorted by its texts, piece after piece.
+        lambda: "the same beginning, then " + "x" * draw.choice([draw.randrange(40), 100, 2000]) + draw.choice("ab"),
         lambda: draw.choice(["Yes", "no", "vrai", "FALSE", "oui"]),
         lambda: draw.choice(["Ann@Example.org", "mailto:bo@x.fr", "<c.d@e.co.uk>", "a@b", "a..b@c.fr", "é@x.fr"]),
     ])()  # fmt: skip
@@ -161,6 +162,12 @@ def random_file(draw):
         lines.append(delimiter.join(write(cell, delimiter, draw) for cell in cells))
         if draw.random() < 0.02:
             lines.append("")
+    if draw.random() < 0.3:
+        # Quotes that nobody meant as such, alone or next to one another.
+        for _ in range(draw.randrange(1, 5)):
+            line = draw.randrange(len(lines))
+            place = draw.randrange(len(lines[line]) + 1)
+            lines[line] = lines[line][:place] + draw.choice(['"', '""']) + lines[line][place:]
     data = line_end.join(lines).encode(encoding, "replace") + draw.choice([b"", line_end.encode()])
     if encoding == "utf-8" and draw.random() < 0.2:
         data = b"\xef\xbb\xbf" + data

@@ -53,8 +53,8 @@ async function settled(page) {
   await page.waitForFunction(
     () => {
       const grid = document.querySelector("[role=grid]");
-      const rows = document.querySelectorAll(".row").length > 0 || document.getElementById("rows").textContent.startsWith("0 ");
-      return grid.getAttribute("aria-busy") === "false" && rows && !document.querySelector(".number:empty");
+      const rows = document.querySelector(".row") || document.getElementById("rows").textContent.startsWith("0 ");
+      return grid.getAttribute("aria-busy") === "false" && rows;
     },
     null,
     { timeout: 60_000, polling: 50 },

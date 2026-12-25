@@ -2,8 +2,6 @@ name: Bench
 
 on:
   workflow_dispatch:
-  push:
-    paths: ["bench/*.mjs", .github/workflows/bench.yml]
 
 permissions:
   contents: read
