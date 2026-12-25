@@ -145,7 +145,7 @@ pub struct Column {
 impl From<(&Plan, Encoding)> for Column {
     fn from((plan, encoding): (&Plan, Encoding)) -> Self {
         Self {
-            plan: *plan,
+            plan: plan.clone(),
             encoding,
             frequent: Frequent::default(),
             distinct: Distinct::default(),
@@ -184,7 +184,7 @@ impl Column {
         if reading.kind != Kind::Empty && self.shared.as_ref().is_none_or(|shared| !shared.is_empty()) {
             self.share(text);
         }
-        let bar = self.plan.scale.map_or(0, |scale| scale.place(reading.number));
+        let bar = self.plan.scale.as_ref().map_or(0, |scale| scale.place(reading.number));
         let facts = Facts { kind: reading.kind, remarks: reading.remarks, bar, number: reading.number };
         self.longest = self.longest.max(cell.len());
         if reading.kind != Kind::Empty {
@@ -372,14 +372,12 @@ impl Summary {
                 Kind::ALL.iter().filter(|kind| kind.is_number()).map(|kind| totals.of(*kind)).sum();
             json.key("mean").number(if kind.is_number() { totals.sum / numbers as f64 } else { f64::NAN });
             let json = json.key("histogram");
-            match self.column.plan.scale {
+            match &self.column.plan.scale {
                 Some(scale) if kind.is_number() || kind == Kind::Date => json.object(|json| {
-                    json.key("low").number(scale.low);
-                    json.key("step").number(scale.step);
+                    json.key("bounds")
+                        .array(|json| scale.bounds.iter().for_each(|bound| json.number(*bound)));
                     json.key("counts").array(|json| {
-                        totals.bars[..usize::from(scale.bars) + 2]
-                            .iter()
-                            .for_each(|count| json.count(*count));
+                        totals.bars[..scale.counts()].iter().for_each(|count| json.count(*count));
                     });
                 }),
                 _ => json.null(),

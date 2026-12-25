@@ -269,7 +269,7 @@ mod tests {
         let plans = sample.plans();
         assert_eq!(plans[0].habits.comma, Comma::Decimal);
         assert_eq!(plans[1].habits.order, Order::DayFirst);
-        assert!(plans[1].scale.is_some_and(|scale| scale.step >= 86_400.0));
+        assert!(plans[1].scale.as_ref().is_some_and(|scale| scale.bounds[1] - scale.bounds[0] >= 86_400.0));
         assert_eq!(plans[2].scale, None);
     }
 

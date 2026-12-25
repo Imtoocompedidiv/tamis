@@ -67,16 +67,19 @@ export function keyer({ column, down }, { kind, lowest, highest, ...column_ }, r
 }
 
 /**
- * Bars of the histograms that the plans prepare, see `Plan` in the engine.
+ * Number of bars of each histogram that the plans prepare, see `Plan` in the engine.
  * @param {Uint8Array} plans
  */
-export function scales(plans) {
+export function barsOf(plans) {
   const view = new DataView(plans.buffer, plans.byteOffset, plans.byteLength);
-  return Array.from({ length: plans.length / 40 }, (_, column) => ({
-    low: view.getFloat64(column * 40 + 16, true),
-    step: view.getFloat64(column * 40 + 24, true),
-    bars: Number(view.getBigUint64(column * 40 + 32, true)),
-  }));
+  const bars = [];
+  // Two habits, a number of bounds, the bounds: eight bytes each.
+  for (let at = 0; at < plans.length; ) {
+    const bounds = Number(view.getBigUint64(at + 16, true));
+    bars.push(Math.max(0, bounds - 1));
+    at += 24 + 8 * bounds;
+  }
+  return bars;
 }
 
 /** Keys that are the same for records with the same cells in some columns. */

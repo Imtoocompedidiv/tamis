@@ -175,11 +175,13 @@ export class Table {
         Object.assign(this.running, { name, key, controller });
         // A layer that is interrupted is neither the old one nor the new one.
         this.made[name] = undefined;
+        const start = performance.now();
         try {
           await this[name](controller.signal);
           this.made[name] = key;
           const { columns, selection, tallies } = this;
-          this.tell({ type: "layer", name, ...this.state(), columns, selection, tallies });
+          const ms = performance.now() - start;
+          this.tell({ type: "layer", name, ms, ...this.state(), columns, selection, tallies });
         } catch (error) {
           if (!controller.signal.aborted) throw error;
         }
@@ -347,12 +349,12 @@ export class Table {
   /**
    * @param {number} from
    * @param {number} to
-   * @returns {Promise<{ record: number, cells: (string | object)[] }[]>}
+   * @returns {Promise<{ record: number, stretch: number, cells: (string | object)[] }[]>}
    */
   async window(from, to, longest = 200) {
     const records = this.recordsAt(from, Math.min(to, this.rows));
     const cells = await this.cells(records, longest);
-    return records.map((record) => ({ record, cells: cells.get(record) }));
+    return records.map((record) => ({ record, stretch: this.stretchOf(record), cells: cells.get(record) }));
   }
 
   /** Cells of records given by their numbers, in any order. */

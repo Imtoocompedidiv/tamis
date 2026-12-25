@@ -26,7 +26,8 @@ export async function startEngine(onEvent, { threads: count = threads } = {}) {
     placeOf: method("placeOf"),
     cell: method("cell"),
     export: method("export"),
-    memory: method("memory"),
+    placeOfStretch: method("placeOfStretch"),
+    figures: method("figures"),
     cancelExport: method("cancelExport"),
     dismiss: () => worker.terminate(),
   };

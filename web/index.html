@@ -1,1 +1,67 @@
-<!doctype html><title>Tamis</title>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tamis, a CSV of several gigabytes in a tab</title>
+    <meta name="description" content="Open a CSV file of several gigabytes in the browser, see what each column holds, filter, sort, clean and export, without sending it anywhere." />
+    <meta property="og:title" content="Tamis, a CSV of several gigabytes in a tab" />
+    <meta property="og:description" content="Drop a CSV file on the page: it is read, profiled, filtered, sorted and cleaned on your computer." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://imtoocompedidiv.github.io/tamis/" />
+    <meta property="og:image" content="https://imtoocompedidiv.github.io/tamis/preview.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#dfe5e9" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="preload" href="fonts/national-park-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="modulepreload" href="page/main.js" />
+    <link rel="stylesheet" href="page.css" />
+  </head>
+  <body>
+    <header>
+      <h1><img src="icon.svg" alt="" width="30" height="30" />Tamis</h1>
+      <p id="intro" data-text="intro"></p>
+      <nav>
+        <button type="button" id="choose" class="main" data-text="open"></button>
+        <input type="file" id="file" accept=".csv,.tsv,.txt,.tab,text/csv,text/plain" hidden />
+        <button type="button" id="samples" aria-controls="panel" data-text="examples"></button>
+        <button type="button" id="how" aria-controls="panel" data-text="how"></button>
+      </nav>
+      <div role="group" class="languages" data-label="language">
+        <button type="button" data-language="fr" lang="fr" aria-label="Français">FR</button>
+        <button type="button" data-language="en" lang="en" aria-label="English">EN</button>
+      </div>
+    </header>
+    <main>
+      <dl id="plate" hidden></dl>
+      <div id="mesh"></div>
+      <p id="problem" role="alert" hidden></p>
+      <div id="tools">
+        <button type="button" id="clean" aria-controls="panel" data-text="clean"></button>
+        <button type="button" id="export" aria-controls="panel" data-text="export"></button>
+      </div>
+      <div id="work">
+        <div id="table"></div>
+        <aside id="panel" aria-labelledby="panel-title" hidden>
+          <header>
+            <h2 id="panel-title" tabindex="-1"></h2>
+            <button type="button" id="panel-close" data-label="close">×</button>
+          </header>
+          <div id="panel-content"></div>
+        </aside>
+      </div>
+    </main>
+    <footer>
+      <div id="progress"></div>
+      <span id="rows" role="status"></span>
+      <span id="step"></span>
+      <span id="cell"></span>
+      <form id="go-form">
+        <label for="go" data-text="goTo"></label>
+        <input id="go" type="text" inputmode="numeric" autocomplete="off" />
+      </form>
+    </footer>
+    <div id="drop" hidden><p data-text="drop"></p></div>
+    <script type="module" src="page/main.js"></script>
+  </body>
+</html>

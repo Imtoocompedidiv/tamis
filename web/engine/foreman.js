@@ -6,7 +6,7 @@
 import { Crew } from "./crew.js";
 import { writeTable } from "./exporting.js";
 import { Hand } from "./hand.js";
-import { scales } from "./messages.js";
+import { barsOf } from "./messages.js";
 import { serve, tell } from "./port.js";
 import { Refusal, Table } from "./table.js";
 import { openSinks } from "./sinks.js";
@@ -45,7 +45,7 @@ serve({
       throw error;
     }
     const { dialect, names, width, size, plans, stretches } = table;
-    return { dialect, names, width, size, scales: scales(plans), stretches: stretches.length };
+    return { dialect, names, width, size, bars: barsOf(plans), stretches: stretches.length };
   },
 
   want: (change) => table.want(change),
@@ -76,8 +76,14 @@ serve({
     }
   },
 
-  /** Bytes of the modules. */
-  memory: () => Promise.all([...crew.hands, table.hand].map((hand) => hand.memory())),
+  /** Bytes of the modules, and what the first pass learnt about quotes. */
+  async figures() {
+    const memories = await Promise.all([...crew.hands, table.hand].map((hand) => hand.memory()));
+    return { memory: memories.reduce((sum, bytes) => sum + bytes, 0), surveys: table.surveys.slice() };
+  },
+
+  /** Place among the rows shown of the first one of a stretch. */
+  placeOfStretch: (index) => table.placeOf(table.stretches[index].base),
 
   cancelExport: () => exporting?.abort(),
 });

@@ -1,16 +1,15 @@
 //! Bars of a histogram, chosen from a sample before the file is read, so that
 //! the count of each bar is exact after a single pass.
 
-/// The bars cover what lies between the lowest and the highest half percent of
-/// the sample. Two more counts receive what falls outside.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// Bounds of the bars, in increasing order. They cover what lies between the
+/// lowest and the highest half percent of the sample. Two more counts receive
+/// what falls outside.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Scale {
-    pub low: f64,
-    pub step: f64,
-    pub bars: u8,
+    pub bounds: Vec<f64>,
 }
 
-pub const MOST_BARS: usize = 60;
+const MOST_BARS: usize = 60;
 /// Counts of a histogram: below, the bars, above.
 pub const COUNTS: usize = MOST_BARS + 2;
 
@@ -41,6 +40,13 @@ const TIMES: [f64; 22] = [
     36_525.0 * DAY,
 ];
 
+/// Openings of laboratory sieves in hundredths: the twenty preferred numbers of
+/// a decade in ISO 3, each about 12 % above the one before.
+const OPENINGS: [f64; 20] = [
+    100.0, 112.0, 125.0, 140.0, 160.0, 180.0, 200.0, 224.0, 250.0, 280.0, 315.0, 355.0, 400.0, 450.0, 500.0,
+    560.0, 630.0, 710.0, 800.0, 900.0,
+];
+
 impl Scale {
     /// `dates` tells that the values are seconds, so that a step is a round
     /// number of hours or days.
@@ -50,45 +56,85 @@ impl Scale {
         let low = values[last / 200];
         let high = values[last - last / 200];
         let whole = values.iter().all(|value| value.fract() == 0.0);
-        let wanted = (high - low) / 40.0;
-        let step = if dates {
-            TIMES.iter().copied().find(|step| *step >= wanted).unwrap_or(TIMES[TIMES.len() - 1])
+        let bounds = if dates {
+            times(low, high)
         } else {
-            round_step(if wanted > 0.0 { wanted } else { 1.0 }, whole)
+            // Prices, populations, sizes: most values are near the lowest, and
+            // even bars would show a single pile.
+            let crowded = values[last * 6 / 10] < low + (high - low) / 10.0;
+            let openings = (crowded && low > 0.0 && high / low > 30.0).then(|| openings(low, high, whole));
+            openings.flatten().unwrap_or_else(|| even(low, high, whole))
         };
-        // Whole days start at midnight; the origin of the scale is a multiple
-        // of its step, or of a day when the step is longer.
-        let grid = if dates { step.min(DAY) } else { step };
-        let low = (low / grid).floor() * grid;
-        let bars = ((high - low) / step).floor() + 1.0;
-        (bars.is_finite() && step.is_finite()).then(|| Self {
-            low,
-            step,
-            bars: bars.clamp(1.0, MOST_BARS as f64) as u8,
-        })
+        bounds.iter().all(|bound| bound.is_finite()).then_some(Self { bounds })
     }
 
     /// Index of a value among the counts.
     #[inline]
     pub fn place(&self, value: f64) -> u8 {
-        let bar = (value - self.low) / self.step;
-        if bar < 0.0 {
-            0
-        } else if bar < f64::from(self.bars) {
-            bar as u8 + 1
-        } else {
-            self.bars + 1
-        }
+        self.bounds.partition_point(|bound| *bound <= value) as u8
+    }
+
+    pub fn counts(&self) -> usize {
+        self.bounds.len() + 1
     }
 }
 
-/// The first of 1, 2, 5, 10, 20... that is not below `wanted`.
-fn round_step(wanted: f64, whole: bool) -> f64 {
-    let power = 10f64.powf(wanted.log10().floor());
-    let step =
-        [1.0, 2.0, 5.0, 10.0].into_iter().map(|digit| digit * power).find(|step| *step >= wanted * 0.999);
-    let step = step.unwrap_or(10.0 * power);
-    if whole { step.max(1.0) } else { step }
+/// Bars of the same width, whose bounds are round numbers.
+fn even(low: f64, high: f64, whole: bool) -> Vec<f64> {
+    let wanted = if high > low { (high - low) / 40.0 } else { 1.0 };
+    // The first of 1, 2, 5, 10, 20... that is not below the width wanted.
+    let mut power = wanted.log10().floor() as i32;
+    let digit = [1.0, 2.0, 5.0].into_iter().find(|digit| decimal(*digit, power) >= wanted * 0.999);
+    power += i32::from(digit.is_none());
+    let (digit, power) = if whole && power < 0 { (1.0, 0) } else { (digit.unwrap_or(1.0), power) };
+    let step = decimal(digit, power);
+    let first = (low / step).floor();
+    let bars = ((high / step).floor() - first + 1.0).clamp(1.0, MOST_BARS as f64) as usize;
+    (0..=bars).map(|bar| decimal((first + bar as f64) * digit, power)).collect()
+}
+
+/// Whole days start at midnight: the first bound is a multiple of the step, or
+/// of a day when the step is longer.
+fn times(low: f64, high: f64) -> Vec<f64> {
+    let wanted = (high - low) / 40.0;
+    let step = TIMES.iter().copied().find(|step| *step >= wanted).unwrap_or(TIMES[TIMES.len() - 1]);
+    let grid = step.min(DAY);
+    let first = (low / grid).floor() * grid;
+    let bars = ((high - first) / step).floor() + 1.0;
+    (0..=bars.clamp(1.0, MOST_BARS as f64) as usize).map(|bar| first + bar as f64 * step).collect()
+}
+
+/// Bars that grow like the openings of a stack of sieves: as many as there is
+/// room for, 20, 10 or 5 per decade. `None` if there are too many decades.
+fn openings(low: f64, high: f64, whole: bool) -> Option<Vec<f64>> {
+    // With more than five, some bars would hold no whole number.
+    let series: &[usize] = if whole { &[4] } else { &[1, 2, 4] };
+    series.iter().find_map(|every| {
+        let decade = low.log10().floor() as i32;
+        let all = (decade..).flat_map(|power| {
+            OPENINGS.iter().step_by(*every).map(move |opening| decimal(*opening, power - 2))
+        });
+        let mut bounds: Vec<f64> = Vec::new();
+        for bound in all {
+            if bound <= low {
+                bounds.clear();
+            }
+            bounds.push(bound);
+            if bound > high {
+                return Some(bounds);
+            }
+            if bounds.len() > MOST_BARS {
+                return None;
+            }
+        }
+        None
+    })
+}
+
+/// `digits` times a power of ten, without the error that a negative power would
+/// bring: 3 tenths are 0.3.
+fn decimal(digits: f64, power: i32) -> f64 {
+    if power < 0 { digits / 10f64.powi(-power) } else { digits * 10f64.powi(power) }
 }
 
 #[cfg(test)]
@@ -99,8 +145,15 @@ mod tests {
     fn small_whole_numbers_have_a_bar_each() {
         let mut values: Vec<f64> = (0..1000).map(|i| f64::from(i % 12)).collect();
         let scale = Scale::from_sample(&mut values, false).unwrap();
-        assert_eq!(scale, Scale { low: 0.0, step: 1.0, bars: 12 });
+        assert_eq!(scale.bounds, (0..=12).map(f64::from).collect::<Vec<_>>());
         assert_eq!([-1.0, 0.0, 11.0, 12.0].map(|value| scale.place(value)), [0, 1, 12, 13]);
+    }
+
+    #[test]
+    fn bounds_are_round() {
+        let mut values: Vec<f64> = (0..100).map(|i| f64::from(i) / 100.0).collect();
+        let scale = Scale::from_sample(&mut values, false).unwrap();
+        assert_eq!(scale.bounds[..4], [0.0, 0.05, 0.1, 0.15]);
     }
 
     #[test]
@@ -108,22 +161,35 @@ mod tests {
         let mut values: Vec<f64> = (0..1000).map(|i| 48.0 + f64::from(i) / 1000.0).collect();
         values.push(1e12);
         let scale = Scale::from_sample(&mut values, false).unwrap();
-        assert!(scale.low >= 47.9 && scale.step <= 0.05 && scale.bars >= 20, "{scale:?}");
-        assert_eq!(scale.place(1e12), scale.bars + 1);
+        assert!(scale.bounds[0] >= 47.9 && scale.bounds[1] <= 48.05 && scale.bounds.len() > 20, "{scale:?}");
+        assert_eq!(usize::from(scale.place(1e12)), scale.counts() - 1);
+    }
+
+    #[test]
+    fn crowded_values_go_through_sieves() {
+        let mut prices: Vec<f64> = (0..1000).map(|i| 1.5 * 1.01f64.powi(i)).collect();
+        let scale = Scale::from_sample(&mut prices, false).unwrap();
+        assert_eq!(scale.bounds[..5], [1.25, 1.6, 2.0, 2.5, 3.15]);
+        let mut crowds: Vec<f64> = (0..1000).map(|i| (2.0 * 1.01f64.powi(i)).floor()).collect();
+        let scale = Scale::from_sample(&mut crowds, false).unwrap();
+        assert_eq!(scale.bounds[..5], [1.6, 2.5, 4.0, 6.3, 10.0]);
     }
 
     #[test]
     fn any_sample_gives_a_usable_scale() {
-        for mut values in
-            [vec![5.0], vec![0.0, 0.0], vec![-3e300, 3e300], vec![1e-9, 2e-9, 5e-9], vec![0.1; 9]]
-        {
+        for mut values in [
+            vec![5.0],
+            vec![0.0, 0.0],
+            vec![-3e300, 3e300],
+            vec![1e-9, 2e-9, 5e-9],
+            vec![0.1; 9],
+            vec![1e-300, 1e-300, 1e-300, 1e300],
+        ] {
             for dates in [false, true] {
                 let scale = Scale::from_sample(&mut values, dates).unwrap();
-                assert!(
-                    scale.step > 0.0 && (1..=MOST_BARS as u8).contains(&scale.bars),
-                    "{values:?} {scale:?}"
-                );
-                assert!(scale.place(values[0]) <= scale.bars + 1);
+                assert!((3..=COUNTS).contains(&scale.counts()), "{values:?} {scale:?}");
+                assert!(scale.bounds.is_sorted(), "{values:?} {scale:?}");
+                assert!(usize::from(scale.place(values[0])) < scale.counts());
             }
         }
         assert_eq!(Scale::from_sample(&mut [], false), None);

@@ -12,7 +12,7 @@ use crate::value::{Habits, Kind};
 use crate::view::{Scratch, View};
 
 /// What the sample decided for a column.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Plan {
     pub scale: Option<Scale>,
     pub habits: Habits,
@@ -25,10 +25,9 @@ impl Plan {
         for plan in plans {
             out.number(u64::from(plan.habits.comma == Comma::Decimal));
             out.number(u64::from(plan.habits.order == Order::MonthFirst));
-            let scale = plan.scale.unwrap_or(Scale { low: 0.0, step: 0.0, bars: 0 });
-            out.float(scale.low);
-            out.float(scale.step);
-            out.number(scale.bars.into());
+            let bounds = plan.scale.as_ref().map_or(&[][..], |scale| &scale.bounds);
+            out.number(bounds.len() as u64);
+            bounds.iter().for_each(|bound| out.float(*bound));
         }
         out.0
     }
@@ -39,9 +38,9 @@ impl Plan {
         while !input.0.is_empty() {
             let comma = if input.number()? == 1 { Comma::Decimal } else { Comma::Grouping };
             let order = if input.number()? == 1 { Order::MonthFirst } else { Order::DayFirst };
-            let scale =
-                Scale { low: input.float()?, step: input.float()?, bars: input.number()?.try_into().ok()? };
-            plans.push(Plan { scale: (scale.bars > 0).then_some(scale), habits: Habits { comma, order } });
+            let bounds: Vec<f64> = (0..input.size()?).map(|_| input.float()).collect::<Option<_>>()?;
+            let scale = (!bounds.is_empty()).then_some(Scale { bounds });
+            plans.push(Plan { scale, habits: Habits { comma, order } });
         }
         Some(plans)
     }

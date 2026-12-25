@@ -8,6 +8,7 @@ room for a few keys, so that every seam of the engine is met.
 
 import argparse
 import base64
+import bisect
 import collections
 import csv
 import io
@@ -64,11 +65,9 @@ def compare_overview(found, expected, column):
         close = math.isclose(found["mean"], mean, rel_tol=1e-9, abs_tol=1e-6 * max(map(abs, values)))
         assert close, f"{where}mean {found['mean']}, {mean}"
     if found["histogram"]:
-        low, step, counts = (found["histogram"][name] for name in ["low", "step", "counts"])
-        bars = len(counts) - 2
-        places = [max(-1, min(bars, math.floor((value - low) / step))) + 1 for value in expected.numbers + expected.dates]
-        tally = collections.Counter(places)
-        same(counts, [tally[place] for place in range(bars + 2)], where + "histogram")
+        bounds = found["histogram"]["bounds"]
+        tally = collections.Counter(bisect.bisect_right(bounds, value) for value in expected.numbers + expected.dates)
+        same(found["histogram"]["counts"], [tally[place] for place in range(len(bounds) + 1)], where + "histogram")
 
 
 def compare_step(found, table, change):
