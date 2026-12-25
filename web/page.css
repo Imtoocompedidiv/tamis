@@ -578,6 +578,12 @@ main {
   white-space: pre;
 }
 
+.break {
+  padding: 0 4px;
+  color: var(--edge);
+  user-select: none;
+}
+
 .figures {
   text-align: right;
 }

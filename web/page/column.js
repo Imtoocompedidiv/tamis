@@ -1,6 +1,6 @@
 /** What a column holds, in detail, and how to filter or sort by it. */
 
-import { button, el, paper } from "./dom.js";
+import { button, el, onOneLine, paper } from "./dom.js";
 import * as format from "./format.js";
 import { drawPiles } from "./grains.js";
 import { factOf, shapeOf } from "./header.js";
@@ -177,7 +177,7 @@ function frequent(session, column, { top, cells }) {
       {},
       known.map(({ text: value, seen }, index) => {
         const row = button(
-          [el("span.value", {}, value), el("span.seen", {}, format.share(seen, cells))],
+          [el("span.value", {}, onOneLine(value)), el("span.seen", {}, format.share(seen, cells))],
           () => session.keep({ column, test: "is", operands: [value] }),
           { "data-key": `value-${index}` },
         );

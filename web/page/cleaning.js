@@ -4,7 +4,7 @@
  */
 
 import { section } from "./column.js";
-import { button, el } from "./dom.js";
+import { button, el, onOneLine } from "./dom.js";
 import * as format from "./format.js";
 import { words } from "./words.js";
 
@@ -112,7 +112,7 @@ function trial(session, reveal) {
 
 function outcome({ changed, unreadable, examples, refused }) {
   const text = words();
-  const cell = (value) => el("td", {}, value === "" ? el("i", {}, text.emptyCell) : value);
+  const cell = (value) => el("td", {}, value === "" ? el("i", {}, text.emptyCell) : onOneLine(value));
   const table = (caption, rows) => el("table.examples", {}, el("caption", {}, caption), el("tbody", {}, rows.map((cells) => el("tr", {}, cells.map(cell)))));
   return [
     el("p", { role: "status" }, el("strong", {}, text.wouldChange(format.count(changed))), ". ", unreadable > 0 && `${text.wouldRefuse(format.count(unreadable))}.`),

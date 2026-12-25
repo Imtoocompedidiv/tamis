@@ -1,0 +1,67 @@
+{
+  "machine": {
+    "processor": "Intel(R) Xeon(R) 6975P-C",
+    "threads": 4,
+    "memory": 16464269312,
+    "system": "linux"
+  },
+  "file": {
+    "bytes": 1000013824,
+    "rows": 8213318
+  },
+  "runs": 3,
+  "tools": {
+    "tamis": {
+      "read": {
+        "ms": 3027,
+        "peak": 111255552
+      },
+      "filter": {
+        "ms": 1975,
+        "peak": 192315392
+      },
+      "sort": {
+        "ms": 6089,
+        "peak": 348282880
+      },
+      "clean": {
+        "ms": 18353,
+        "peak": 345444352
+      }
+    },
+    "duckdb": {
+      "read": {
+        "ms": 9173,
+        "peak": 1154252800
+      },
+      "count": {
+        "ms": 3066,
+        "peak": 1512845312
+      },
+      "filter": {
+        "ms": 3046,
+        "peak": 1512845312
+      },
+      "sort": {
+        "ms": 8542,
+        "peak": 2307989504
+      }
+    },
+    "duckdb-threads": {
+      "read": {
+        "error": "no answer after twenty minutes",
+        "peak": 507809792
+      }
+    },
+    "papaparse": {
+      "read": {
+        "ms": 10209,
+        "peak": 661037056
+      },
+      "filter": {
+        "ms": 10315,
+        "peak": 563023872
+      }
+    }
+  }
+}

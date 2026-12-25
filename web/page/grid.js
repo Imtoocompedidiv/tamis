@@ -3,7 +3,7 @@
  * engine, which reads it again in the file.
  */
 
-import { el } from "./dom.js";
+import { el, onOneLine } from "./dom.js";
 import * as format from "./format.js";
 import { Head } from "./header.js";
 import { TallScroll } from "./scroll.js";
@@ -207,7 +207,7 @@ export class Grid {
   cell(place, column, data) {
     const cell = data?.cells[column];
     const text = textOf(cell);
-    const element = el("div.cell", { role: "gridcell", id: `cell-${place}-${column}`, "aria-colindex": column + 2 }, text);
+    const element = el("div.cell", { role: "gridcell", id: `cell-${place}-${column}`, "aria-colindex": column + 2 }, onOneLine(text));
     element.style.left = `${this.lefts[column]}px`;
     element.style.width = `${this.widths[column]}px`;
     const { kind } = this.session.columns[column] ?? {};

@@ -139,6 +139,15 @@ Ada;25/12/2024;12,00 €;ada@example.org
 Élie;31/01/2024;1 000,00 €;
 `;
 
+test("a cell of several lines shows where they break", async (t) => {
+  const page = await visit(t);
+  await settled(page);
+  await upload(page, "lines.csv", 'name,note\nAda,"one\r\ntwo\nthree"\nBob,four\n');
+  await page.waitForSelector("text=lines.csv");
+  await settled(page);
+  assert.deepEqual(await texts(page, 1, 2), ["one↵two↵three", "four"]);
+});
+
 test("filters, order, rules and duplicates change the table", async (t) => {
   const page = await visit(t);
   await settled(page);

@@ -54,9 +54,17 @@ The random files change at each run, and a failure prints the seed that gives it
 
 ## Measurements
 
-The same questions are put to Tamis, to [DuckDB-WASM](https://github.com/duckdb/duckdb-wasm) and to [PapaParse](https://www.papaparse.com/), on the ledger of the generator. Their answers must be the same, or the script stops. Each time is the median of three runs, except at 10 GB, measured once. The memory is the highest that the process of the tab reached. The first table comes from a laptop with Chromium 145, the two others from the machines of [GitHub Actions](https://github.com/Imtoocompedidiv/tamis/actions/runs/51813090270) with Chrome 158.
+The same questions are put to Tamis, to [DuckDB-WASM](https://github.com/duckdb/duckdb-wasm) and to [PapaParse](https://www.papaparse.com/), on the ledger of the generator. Their answers must be the same, or the script stops. Each time is the median of three runs, except at 10 GB, measured once. The memory is the highest that the process of the tab reached. The table with the i5 comes from a laptop with Chromium 145, the three others from the machines of [GitHub Actions](https://github.com/Imtoocompedidiv/tamis/actions/runs/51813090270) with Chrome 158.
 
 <!-- bench -->
+
+| 1 GB, 8,213,318 rows. Intel(R) Xeon(R) 6975P-C, 4 threads | Tamis | DuckDB-WASM | PapaParse |
+| --- | ---: | ---: | ---: |
+| Read everything and describe each column | 3.0 s, 111 MB | 9.2 s, 1,154 MB | 10.2 s, 661 MB |
+| Count the rows |  | 3.1 s, 1,513 MB |  |
+| Count the orders of one city | 2.0 s, 192 MB | 3.0 s, 1,513 MB | 10.3 s, 563 MB |
+| Sort by e-mail address and show the middle | 6.1 s, 348 MB | 8.5 s, 2,308 MB |  |
+| Two rules, duplicates removed, new file written | 18.4 s, 345 MB |  |  |
 
 | 1 GB, 8,213,318 rows. 12th Gen Intel(R) Core(TM) i5-1235U, 12 threads | Tamis | DuckDB-WASM | PapaParse |
 | --- | ---: | ---: | ---: |

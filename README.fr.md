@@ -54,9 +54,17 @@ Les fichiers aléatoires changent à chaque exécution, et un échec affiche la 
 
 ## Mesures
 
-Les mêmes questions sont posées à Tamis, à [DuckDB-WASM](https://github.com/duckdb/duckdb-wasm) et à [PapaParse](https://www.papaparse.com/), sur le registre du générateur. Leurs réponses doivent être identiques, sinon le script s'arrête. Chaque durée est la médiane de trois essais, sauf à 10 Go, mesurés une seule fois. La mémoire est le maximum atteint par le processus de l'onglet. Le premier tableau vient d'un ordinateur portable avec Chromium 145, les deux autres des machines de [GitHub Actions](https://github.com/Imtoocompedidiv/tamis/actions/runs/51813090270) avec Chrome 158.
+Les mêmes questions sont posées à Tamis, à [DuckDB-WASM](https://github.com/duckdb/duckdb-wasm) et à [PapaParse](https://www.papaparse.com/), sur le registre du générateur. Leurs réponses doivent être identiques, sinon le script s'arrête. Chaque durée est la médiane de trois essais, sauf à 10 Go, mesurés une seule fois. La mémoire est le maximum atteint par le processus de l'onglet. Le tableau du i5 vient d'un ordinateur portable avec Chromium 145, les trois autres des machines de [GitHub Actions](https://github.com/Imtoocompedidiv/tamis/actions/runs/51813090270) avec Chrome 158.
 
 <!-- bench -->
+
+| 1 Go, 8 213 318 lignes. Intel(R) Xeon(R) 6975P-C, 4 fils | Tamis | DuckDB-WASM | PapaParse |
+| --- | ---: | ---: | ---: |
+| Tout lire et décrire chaque colonne | 3,0 s, 111 Mo | 9,2 s, 1 154 Mo | 10,2 s, 661 Mo |
+| Compter les lignes |  | 3,1 s, 1 513 Mo |  |
+| Compter les commandes d'une ville | 2,0 s, 192 Mo | 3,0 s, 1 513 Mo | 10,3 s, 563 Mo |
+| Trier par adresse électronique et montrer le milieu | 6,1 s, 348 Mo | 8,5 s, 2 308 Mo |  |
+| Deux règles, doublons retirés, nouveau fichier écrit | 18,4 s, 345 Mo |  |  |
 
 | 1 Go, 8 213 318 lignes. 12th Gen Intel(R) Core(TM) i5-1235U, 12 fils | Tamis | DuckDB-WASM | PapaParse |
 | --- | ---: | ---: | ---: |
@@ -82,7 +90,7 @@ Les mêmes questions sont posées à Tamis, à [DuckDB-WASM](https://github.com/
 
 <!-- /bench -->
 
-Tamis dispose de six fils sur l'ordinateur portable et de deux chez GitHub. Les deux autres outils en ont un seul. DuckDB-WASM existe aussi avec des fils, pour les sites qui envoient les en-têtes nécessaires, mais sur le fichier de 1 Go il s'est arrêté sur une erreur dans le premier cas et n'a pas répondu en vingt minutes dans le second. À la première question, PapaParse compte seulement les lignes. Tamis les a déjà comptées quand il a lu le fichier.
+Tamis dispose de six fils sur l'ordinateur portable et de deux chez GitHub. Les deux autres outils en ont un seul. DuckDB-WASM existe aussi avec des fils, pour les sites qui envoient les en-têtes nécessaires, mais sur le fichier de 1 Go il s'est arrêté sur une erreur sur le portable et n'a pas répondu en vingt minutes chez GitHub. À la première question, PapaParse compte seulement les lignes. Tamis les a déjà comptées quand il a lu le fichier.
 
 À 2,5 Go, DuckDB trie plus vite que Tamis avec deux fils, et y consacre dix fois plus de mémoire. Tamis relit le fichier à chaque passage, si bien que ses tris ralentissent plus vite que le fichier ne grandit, jusqu'à neuf minutes pour 10 Go.
 

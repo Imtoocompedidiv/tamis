@@ -33,6 +33,9 @@ export function refill(element, ...children) {
 
 export const button = (label, onclick, properties = {}) => el("button", { type: "button", onclick, ...properties }, label);
 
+/** A text on one line, with a sign where it breaks. */
+export const onOneLine = (text) => text.split(/\r\n|\r|\n/).flatMap((line, index) => (index ? [el("span.break", {}, "↵"), line] : [line]));
+
 /** A canvas as sharp as the screen, cleared, and its context in CSS pixels. */
 export function paper(canvas, width, height) {
   const ratio = window.devicePixelRatio || 1;
