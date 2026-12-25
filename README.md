@@ -60,25 +60,25 @@ The same questions are put to Tamis, to [DuckDB-WASM](https://github.com/duckdb/
 
 | 1 GB, 8,213,318 rows. 12th Gen Intel(R) Core(TM) i5-1235U, 12 threads | Tamis | DuckDB-WASM | PapaParse |
 | --- | ---: | ---: | ---: |
-| Read everything and describe each column | 2.6 s, 266 MB | 14.4 s, 1,443 MB | 14.0 s, 503 MB |
-| Count the rows |  | 5.0 s, 2,274 MB |  |
-| Count the orders of one city | 1.8 s, 344 MB | 4.7 s, 2,235 MB | 14.2 s, 517 MB |
-| Sort by e-mail address and show the middle | 6.4 s, 589 MB | 11.8 s, 3,290 MB |  |
-| Two rules, duplicates removed, new file written | 18.0 s, 671 MB |  |  |
+| Read everything and describe each column | 2.6 s, 266 MB | 14.4 s, 1,443 MB | 14.0 s, 503 MB |
+| Count the rows |  | 5.0 s, 2,274 MB |  |
+| Count the orders of one city | 1.8 s, 344 MB | 4.7 s, 2,235 MB | 14.2 s, 517 MB |
+| Sort by e-mail address and show the middle | 6.4 s, 589 MB | 11.8 s, 3,290 MB |  |
+| Two rules, duplicates removed, new file written | 18.0 s, 671 MB |  |  |
 
 | 2.5 GB, 20,471,898 rows. AMD EPYC 9V74 80-Core Processor, 4 threads | Tamis | DuckDB-WASM | PapaParse |
 | --- | ---: | ---: | ---: |
-| Read everything and describe each column | 8.0 s, 164 MB | 23.9 s, 1,855 MB | 26.2 s, 588 MB |
-| Count the rows |  | 8.3 s, 3,007 MB |  |
-| Count the orders of one city | 6.2 s, 230 MB | 8.5 s, 3,707 MB | 26.4 s, 445 MB |
-| Sort by e-mail address and show the middle | 37.3 s, 459 MB | 21.6 s, 4,819 MB |  |
-| Two rules, duplicates removed, new file written | 71.8 s, 453 MB |  |  |
+| Read everything and describe each column | 8.0 s, 164 MB | 23.9 s, 1,855 MB | 26.2 s, 588 MB |
+| Count the rows |  | 8.3 s, 3,007 MB |  |
+| Count the orders of one city | 6.2 s, 230 MB | 8.5 s, 3,707 MB | 26.4 s, 445 MB |
+| Sort by e-mail address and show the middle | 37.3 s, 459 MB | 21.6 s, 4,819 MB |  |
+| Two rules, duplicates removed, new file written | 71.8 s, 453 MB |  |  |
 
 | 10 GB, 81,533,577 rows. INTEL(R) XEON(R) PLATINUM 8573C, 4 threads | Tamis |
 | --- | ---: |
-| Read everything and describe each column | 36.2 s, 228 MB |
-| Count the orders of one city | 25.5 s, 231 MB |
-| Sort by e-mail address and show the middle | 547.5 s, 838 MB |
+| Read everything and describe each column | 36.2 s, 228 MB |
+| Count the orders of one city | 25.5 s, 231 MB |
+| Sort by e-mail address and show the middle | 547.5 s, 838 MB |
 
 <!-- /bench -->
 

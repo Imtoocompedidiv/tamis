@@ -60,25 +60,25 @@ Les mêmes questions sont posées à Tamis, à [DuckDB-WASM](https://github.com/
 
 | 1 Go, 8 213 318 lignes. 12th Gen Intel(R) Core(TM) i5-1235U, 12 fils | Tamis | DuckDB-WASM | PapaParse |
 | --- | ---: | ---: | ---: |
-| Tout lire et décrire chaque colonne | 2,6 s, 266 Mo | 14,4 s, 1 443 Mo | 14,0 s, 503 Mo |
-| Compter les lignes |  | 5,0 s, 2 274 Mo |  |
-| Compter les commandes d'une ville | 1,8 s, 344 Mo | 4,7 s, 2 235 Mo | 14,2 s, 517 Mo |
-| Trier par adresse électronique et montrer le milieu | 6,4 s, 589 Mo | 11,8 s, 3 290 Mo |  |
-| Deux règles, doublons retirés, nouveau fichier écrit | 18,0 s, 671 Mo |  |  |
+| Tout lire et décrire chaque colonne | 2,6 s, 266 Mo | 14,4 s, 1 443 Mo | 14,0 s, 503 Mo |
+| Compter les lignes |  | 5,0 s, 2 274 Mo |  |
+| Compter les commandes d'une ville | 1,8 s, 344 Mo | 4,7 s, 2 235 Mo | 14,2 s, 517 Mo |
+| Trier par adresse électronique et montrer le milieu | 6,4 s, 589 Mo | 11,8 s, 3 290 Mo |  |
+| Deux règles, doublons retirés, nouveau fichier écrit | 18,0 s, 671 Mo |  |  |
 
 | 2,5 Go, 20 471 898 lignes. AMD EPYC 9V74 80-Core Processor, 4 fils | Tamis | DuckDB-WASM | PapaParse |
 | --- | ---: | ---: | ---: |
-| Tout lire et décrire chaque colonne | 8,0 s, 164 Mo | 23,9 s, 1 855 Mo | 26,2 s, 588 Mo |
-| Compter les lignes |  | 8,3 s, 3 007 Mo |  |
-| Compter les commandes d'une ville | 6,2 s, 230 Mo | 8,5 s, 3 707 Mo | 26,4 s, 445 Mo |
-| Trier par adresse électronique et montrer le milieu | 37,3 s, 459 Mo | 21,6 s, 4 819 Mo |  |
-| Deux règles, doublons retirés, nouveau fichier écrit | 71,8 s, 453 Mo |  |  |
+| Tout lire et décrire chaque colonne | 8,0 s, 164 Mo | 23,9 s, 1 855 Mo | 26,2 s, 588 Mo |
+| Compter les lignes |  | 8,3 s, 3 007 Mo |  |
+| Compter les commandes d'une ville | 6,2 s, 230 Mo | 8,5 s, 3 707 Mo | 26,4 s, 445 Mo |
+| Trier par adresse électronique et montrer le milieu | 37,3 s, 459 Mo | 21,6 s, 4 819 Mo |  |
+| Deux règles, doublons retirés, nouveau fichier écrit | 71,8 s, 453 Mo |  |  |
 
 | 10 Go, 81 533 577 lignes. INTEL(R) XEON(R) PLATINUM 8573C, 4 fils | Tamis |
 | --- | ---: |
-| Tout lire et décrire chaque colonne | 36,2 s, 228 Mo |
-| Compter les commandes d'une ville | 25,5 s, 231 Mo |
-| Trier par adresse électronique et montrer le milieu | 547,5 s, 838 Mo |
+| Tout lire et décrire chaque colonne | 36,2 s, 228 Mo |
+| Compter les commandes d'une ville | 25,5 s, 231 Mo |
+| Trier par adresse électronique et montrer le milieu | 547,5 s, 838 Mo |
 
 <!-- /bench -->
 

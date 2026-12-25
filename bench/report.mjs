@@ -51,7 +51,9 @@ function table({ machine, file, tools }, { locale, title, cell, failed, question
   const asked = Object.entries(questions).filter(([question]) => names.some((name) => tools[name][question]));
   const show = (answer) => {
     if (!answer) return "";
-    return answer.error ? failed : cell(number(answer.ms / 1000, 1), number(answer.peak / 1e6, 0));
+    if (answer.error) return failed;
+    // On one line.
+    return cell(number(answer.ms / 1000, 1), number(answer.peak / 1e6, 0)).replaceAll(" ", "\u00a0");
   };
   return [
     [title((file.bytes / 1e9).toLocaleString(locale), number(file.rows, 0), machine), ...names.map((name) => TOOLS[name])],
