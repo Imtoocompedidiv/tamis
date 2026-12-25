@@ -1,10 +1,32 @@
 // Temporary: where do the threads stand when a sort does not end?
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve } from "../scripts/serve.mjs";
+
+const patch = (name, pairs) => {
+  const url = new URL(`../site/engine/${name}`, import.meta.url);
+  let text = readFileSync(url, "utf8");
+  for (const [before, after] of pairs) {
+    if (!text.includes(before)) throw new Error(`${name}: ${before}`);
+    text = text.replace(before, () => after);
+  }
+  writeFileSync(url, text);
+};
+patch("port.js", [
+  ["this.last = 0;", "this.last = 0; (self.callers ??= []).push(this);"],
+  ["this.waiting.set(id, { resolve, reject })", "this.waiting.set(id, { resolve, reject, method })"],
+  ["const value = await methods", "(self.work ??= new Map()).set(id, method); const value = await methods"],
+  ["self.postMessage({ id, value }, buffersOf(value));", "self.postMessage({ id, value }, buffersOf(value)); self.work.delete(id);"],
+]);
+patch("source.js", [
+  ["const address = place();", "const address = place(); self.reading = { offset, length, at: 0, buffer: buffer.byteLength };"],
+  ["at += value.length;", "at += value.length; self.reading = { offset, length, at, value: value.length, buffer: buffer.byteLength, back: value.buffer.byteLength };"],
+  ["await stream.cancel();", "self.reading.cancelling = true; await stream.cancel(); self.reading.done = true;"],
+]);
+patch("crew.js", [["let next = 0;", "let next = 0; self.sharing = { count, given: () => next, toJSON: () => ({ count, next, failure: String(failure?.error) }) };"]]);
 
 const file = resolve(process.argv[2]);
 const server = await serve(0, { folder: dirname(fileURLToPath(import.meta.url)) });
@@ -55,17 +77,16 @@ await run(`(async () => {
   await engine.want({});
   console.log("read");
 })()`);
-const used = () => [...readFileSync(`/proc/loadavg`, "utf8")].join("").trim();
 run(`engine.want({ sort: { column: opened.names.indexOf("email") } }).then(() => console.log("sorted"), (error) => console.log("failed", String(error)))`);
-for (const wait of [15, 15, 30]) {
+for (const wait of [25, 10]) {
   await new Promise((done) => setTimeout(done, wait * 1000));
-  console.log("after", wait, "more seconds, load", used());
-  for (const [session] of threads) {
-    await send("Debugger.enable", {}, session);
-    send("Debugger.pause", {}, session);
+  console.log("after", wait, "more seconds");
+  for (const [session, name] of threads) {
+    const expression = `JSON.stringify({
+      calls: (self.callers ?? []).map(({ waiting }) => [...waiting.values()].map(({ method }) => method)),
+      work: [...(self.work ?? new Map()).values()], reading: self.reading, sharing: self.sharing })`;
+    console.log("state", name, (await send("Runtime.evaluate", { expression, returnByValue: true }, session)).result?.value);
   }
-  await new Promise((done) => setTimeout(done, 3000));
-  for (const [session] of threads) send("Debugger.resume", {}, session);
 }
 child.kill();
 process.exit(0);
