@@ -1,0 +1,13 @@
+[package]
+name = "tamis-wasm"
+description = "WebAssembly entry points, written by hand"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+tamis = { path = "../engine" }

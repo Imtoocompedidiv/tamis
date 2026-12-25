@@ -1,0 +1,10 @@
+[package]
+name = "tamis"
+description = "Reads, profiles, filters, sorts and cleans CSV files in independent chunks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dev-dependencies]
+csv = "1.4"

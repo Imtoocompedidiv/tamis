@@ -1,0 +1,3 @@
+# Fixed-width SIMD is in Chrome 91, Firefox 89, Safari 16.4 and everything later.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "target-feature=+simd128,+bulk-memory"]

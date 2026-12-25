@@ -1,0 +1,56 @@
+//! The same cells as the `csv` crate, wherever the file is cut.
+
+mod common;
+
+use common::{Random, cells_in_chunks, for_each_text, reference};
+
+/// Every file of up to seven bytes made of a letter, a quote, a comma and the
+/// two line ends, cut at every pair of places.
+#[test]
+fn every_short_file_cut_everywhere() {
+    for len in 0..=7 {
+        for_each_text(b"a\",\n\r", len, |file| {
+            let expected = reference(file, b',');
+            for first in 0..=len {
+                for second in first..=len {
+                    let cells = cells_in_chunks(file, b',', &[first, second], 64);
+                    assert_eq!(cells, expected, "{:?} cut at {first} and {second}", file.escape_ascii());
+                }
+            }
+        });
+    }
+}
+
+/// Longer files, against the edges of the 64-byte blocks.
+#[test]
+fn random_files_cut_at_random() {
+    let mut random = Random::from_environment("random_files_cut_at_random");
+    for _ in 0..random.rounds(60_000) {
+        let len = random.below(400);
+        let file = random.csv(len);
+        let mut cuts: Vec<usize> = (0..random.below(6)).map(|_| random.below(file.len() + 1)).collect();
+        cuts.sort_unstable();
+        let piece = 1 + random.below(130);
+        assert_eq!(
+            cells_in_chunks(&file, b',', &cuts, piece),
+            reference(&file, b','),
+            "{:?} cut at {cuts:?} in pieces of {piece}",
+            file.escape_ascii()
+        );
+    }
+}
+
+/// Every single place, for files a little longer.
+#[test]
+fn random_files_cut_at_every_byte() {
+    let mut random = Random::from_environment("random_files_cut_at_every_byte");
+    for _ in 0..random.rounds(2_000) {
+        let len = random.below(200);
+        let file = random.csv(len);
+        let expected = reference(&file, b',');
+        for cut in 0..=file.len() {
+            let cells = cells_in_chunks(&file, b',', &[cut], 1 << 20);
+            assert_eq!(cells, expected, "{:?} cut at {cut}", file.escape_ascii());
+        }
+    }
+}

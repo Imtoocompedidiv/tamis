@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.png binary
+*.woff2 binary
+*.gz binary
+# Line ends are the subject of these files.
+tests/corpus/* -text
