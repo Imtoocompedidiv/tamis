@@ -1,0 +1,47 @@
+name: Bench
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["bench/*.mjs", .github/workflows/bench.yml]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTUP_TOOLCHAIN: 1.97.1
+
+jobs:
+  bench:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 1 GB, bytes: 1000000000 }
+          - { name: 2.5 GB, bytes: 2500000000 }
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install $RUSTUP_TOOLCHAIN --profile minimal --target wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: bench/package-lock.json
+      - run: npm run build
+      - run: npm ci --prefix bench
+      - run: mkdir bench/files && cargo run --release --package tamis-cli -- generate ${{ matrix.bytes }} bench/files/ledger.csv
+      - name: One thread, against the csv crate
+        if: matrix.bytes == 1000000000
+        run: cargo run --release --package tamis-cli -- bench bench/files/ledger.csv
+      - run: node bench/run.mjs bench/files/ledger.csv --write "github-${{ matrix.bytes }}"
+        env:
+          BROWSER_PATH: /usr/bin/google-chrome
+      - uses: actions/upload-artifact@v7
+        with:
+          name: results-${{ matrix.bytes }}
+          path: bench/results/github-${{ matrix.bytes }}.json

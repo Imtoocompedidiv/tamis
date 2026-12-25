@@ -34,10 +34,10 @@ serve({
    * Opens a file. Another may be under way: its last pass stops first.
    * @returns What is known before the first pass, or why there will be none.
    */
-  async open(source, chosen, options) {
+  async open(source, chosen) {
     exporting?.abort();
     await table?.close();
-    table = new Table({ crew, hand: await Hand.start(compiled), tell, ...options });
+    table = new Table({ crew, hand: await Hand.start(compiled), tell });
     try {
       await table.open(source, chosen);
     } catch (error) {
@@ -52,7 +52,7 @@ serve({
   window: (from, to) => table.window(from, to),
   placeOf: (record) => table.placeOf(record),
 
-  /** The whole text of a cell, before and after the rules. */
+  /** A cell, up to its first megabyte. */
   async cell(record, column) {
     const cells = (await table.cells([record], 1 << 20)).get(record);
     return cells[column];

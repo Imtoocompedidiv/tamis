@@ -10,7 +10,7 @@ import { writeTable } from "../../web/engine/exporting.js";
 import { Hand } from "../../web/engine/hand.js";
 import { Refusal, Table } from "../../web/engine/table.js";
 
-const url = new URL("../../target/wasm32-unknown-unknown/release/tamis_wasm.wasm", import.meta.url);
+const url = new URL("../../site/engine/tamis.wasm", import.meta.url);
 const compiled = await WebAssembly.compile(await readFile(url));
 const crews = new Map();
 

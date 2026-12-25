@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Tamis next to other tools</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "@duckdb/duckdb-wasm": "./node_modules/@duckdb/duckdb-wasm/dist/duckdb-browser.mjs",
+        "apache-arrow": "./node_modules/apache-arrow/Arrow.dom.mjs",
+        "flatbuffers": "./node_modules/flatbuffers/mjs/flatbuffers.js",
+        "tslib": "./node_modules/tslib/tslib.es6.mjs"
+      }
+    }
+  </script>
+  <script src="node_modules/papaparse/papaparse.min.js"></script>
+  <input type="file" />
+  <script type="module" src="tools.mjs"></script>
+</html>

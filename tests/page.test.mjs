@@ -296,6 +296,26 @@ test("the keyboard goes everywhere in the table", async (t) => {
   assert.equal(await grid.evaluate((element) => element === document.activeElement), true);
 });
 
+test("a cell is copied whole, even when the table shows its beginning", async (t) => {
+  // The clipboard of the computer is left alone.
+  const page = await visit(t, {
+    prepare: () => Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text) => (window.copied = text) } }),
+  });
+  await settled(page);
+  await upload(page, fileURLToPath(new URL("long-cell.csv", CORPUS)));
+  await page.locator(".file-name dd", { hasText: "long-cell.csv" }).waitFor();
+  await settled(page);
+  const columns = await page.locator(".head").count();
+  const lengths = [];
+  for (let column = 0; column < columns; column++) {
+    await page.click(`#cell-0-${column}`);
+    await page.keyboard.press("Control+c");
+    await page.waitForFunction(() => window.copied !== undefined);
+    lengths.push(await page.evaluate(() => [copied.length, delete window.copied][0]));
+  }
+  assert.ok(Math.max(...lengths) > 60_000, String(lengths));
+});
+
 test("twelve million rows scroll from one end to the other", async (t) => {
   const page = await visit(t);
   await settled(page);

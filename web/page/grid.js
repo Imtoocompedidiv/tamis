@@ -311,10 +311,16 @@ export class Grid {
     if (move) this.activate(...move);
     else if (event.key === "Enter") this.act("open", column);
     else if (far && event.key === "c" && row >= 0 && !getSelection().toString()) {
-      const cell = this.rowAt(row)?.cells[column];
-      navigator.clipboard?.writeText(textOf(cell));
+      this.copy(this.rowAt(row), column);
     } else return;
     event.preventDefault();
+  }
+
+  /** Copies a cell, all of it even when the table only shows its beginning. */
+  async copy(data, column) {
+    const cell = data?.cells[column];
+    const whole = cell?.length ? await this.session.engine.cell(data.record, column) : cell;
+    await navigator.clipboard?.writeText(textOf(whole));
   }
 
   pointed(event) {

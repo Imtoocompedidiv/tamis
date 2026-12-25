@@ -10,6 +10,7 @@ const TYPES = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css",
   ".js": "text/javascript",
+  ".mjs": "text/javascript",
   ".json": "application/json",
   ".svg": "image/svg+xml",
   ".png": "image/png",
@@ -17,8 +18,12 @@ const TYPES = {
   ".woff2": "font/woff2",
 };
 
-/** @param {string} [folder] Another folder, served under /files/. */
-export function serve(port, folder) {
+/**
+ * @param {number} port
+ * @param {{ folder?: string, headers?: object }} [options] Another folder,
+ *   served under /files/, and headers for every answer.
+ */
+export function serve(port, { folder, headers } = {}) {
   const server = createServer((request, response) => {
     const { pathname } = new URL(request.url, "http://localhost");
     const [base, root] = folder && pathname.startsWith("/files/") ? ["/files/", folder] : [BASE, SITE];
@@ -31,7 +36,7 @@ export function serve(port, folder) {
       response.writeHead(404).end();
       return;
     }
-    response.writeHead(200, { "content-type": TYPES[extname(path)] ?? "application/octet-stream" });
+    response.writeHead(200, { ...headers, "content-type": TYPES[extname(path)] ?? "application/octet-stream" });
     createReadStream(path).pipe(response);
   });
   return new Promise((resolve) => server.listen(port, "127.0.0.1", () => resolve(server)));
