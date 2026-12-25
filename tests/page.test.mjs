@@ -5,7 +5,9 @@
 // BROWSER is chromium (by default), firefox or webkit. BROWSER_PATH may give the
 // path of its program, otherwise the one that Playwright installs is used.
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -23,7 +25,7 @@ let address;
 before(async () => {
   server = await serve(0);
   address = `http://localhost:${server.address().port}/tamis/`;
-  browser = await playwright[name].launch({ executablePath: process.env.BROWSER_PATH });
+  browser = await playwright[name].launch({ executablePath: process.env.BROWSER_PATH || undefined });
 });
 
 after(async () => {
@@ -391,6 +393,28 @@ test("twelve million rows scroll from one end to the other", async (t) => {
   assert.equal(on.at(-1)[0], count);
   await grid.evaluate((element) => (element.scrollTop = 0));
   assert.equal((await shown())[0][0], 1);
+});
+
+// Chrome 158 stopped reading after a few hundred pieces of a file, see
+// `web/engine/source.js`. Every search reads this one twice, by the megabyte.
+test("a file on the disk is read a thousand times over", async (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "tamis-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const file = join(folder, "large.csv");
+  const lines = Array.from({ length: 20_000 }, (_, line) => `${line},${"sieve ".repeat(8)}${line % 7}\n`).join("");
+  for (let part = 0; part < 90; part++) appendFileSync(file, lines);
+  const page = await visit(t);
+  await settled(page);
+  await upload(page, file);
+  await page.waitForSelector("text=large.csv");
+  await settled(page);
+  const total = await rows(page);
+  for (const text of ["sieve 1", "sieve 2", "sieve 3", "sieve 4", "sieve 5"]) {
+    await page.fill("#search", text);
+    await page.locator("#search").blur();
+    await page.waitForFunction((total) => document.getElementById("rows").textContent.endsWith(` out of ${total}`), total.replace(" rows", ""), { timeout: 60_000 });
+    await settled(page);
+  }
 });
 
 test("another file can be opened while one is read", async (t) => {
