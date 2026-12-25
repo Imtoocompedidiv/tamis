@@ -155,6 +155,7 @@ input[type="search"] {
   border: 1px solid var(--edge);
   border-radius: 3px;
   background: var(--sheet);
+  text-overflow: ellipsis;
 }
 
 input::placeholder {

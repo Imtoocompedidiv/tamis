@@ -91,7 +91,7 @@ function drawStatus() {
   $("rows").textContent = !file ? "" : rows === records ? text.allRows(format.count(rows)) : text.shownRows(format.count(rows), format.count(records));
   $("step").textContent = step ? `${text.steps[step.name]} ${format.share(step.share, 1)}` : "";
   $("progress").style.transform = `scaleX(${step ? step.share : 0})`;
-  $("go").disabled = !file;
+  for (const name of ["clean", "export", "go"]) $(name).disabled = !file;
 }
 
 /** The active cell in full, with what it was before the rules. */

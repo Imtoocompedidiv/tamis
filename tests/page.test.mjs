@@ -121,6 +121,7 @@ test("every file of the corpus opens, or says why not", async (t) => {
     if (refusal) {
       await page.locator("#problem strong", { hasText: file }).waitFor();
       assert.equal(await rows(page), "", file);
+      assert.equal(await page.locator("#clean").isDisabled(), true, file);
     } else {
       await page.waitForFunction((title) => document.querySelector(".file-name dd")?.firstChild.textContent === title, file);
       await settled(page);
