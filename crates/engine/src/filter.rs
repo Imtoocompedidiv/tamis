@@ -69,10 +69,11 @@ impl Condition {
         if let Test::WidthOtherThan(width) = self.test {
             return (record.len() != width) != self.negated;
         }
-        if let Test::Contains(needle) = &self.test {
-            if view.recipe.is_empty() && !needle.may_be_in_raw(record.text()) {
-                return self.negated;
-            }
+        if let Test::Contains(needle) = &self.test
+            && view.recipe.is_empty()
+            && !needle.may_be_in_raw(record.text())
+        {
+            return self.negated;
         }
         let mut meets = |column| match view.cell(record, column, scratch) {
             Some(text) => self.meets(text, folded),
