@@ -13,7 +13,7 @@
 import { clearBit, forEachBit, hasBit, maskFor, setBit, sliceBits } from "./bits.js";
 
 /** Bytes of keys held at once. */
-export const BUDGET = 96 << 20;
+const BUDGET = 96 << 20;
 /** Records merged at once by a hand. */
 const BUCKET = 1 << 16;
 /** Share of the budget that a pass aims at, when only a sample is known. */

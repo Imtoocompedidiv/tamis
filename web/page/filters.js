@@ -68,7 +68,7 @@ export class Filters {
 const isSearch = ({ column, test, not }) => column === null && test === "contains" && !not;
 
 /** @param {import("../engine/messages.js").Condition} condition */
-export function phraseOf(session, { column, not, test, operands = [] }) {
+function phraseOf(session, { column, not, test, operands = [] }) {
   const { conditions, anyColumn, kinds, remarks } = words();
   const name = column === null ? anyColumn : session.nameOf(column);
   const phrase = {

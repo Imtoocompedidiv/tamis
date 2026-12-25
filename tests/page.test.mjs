@@ -157,7 +157,8 @@ test("filters, order, rules and duplicates change the table", async (t) => {
   // The search does not mind accents nor capitals, nor being left at once.
   await page.fill("#search", "ELI");
   await page.locator("#search").blur();
-  await page.waitForFunction(() => document.getElementById("rows").textContent.startsWith("1 rows out of"));
+  await page.waitForFunction(() => document.getElementById("rows").textContent.startsWith("1 row out of"));
+  await settled(page);
   assert.equal(await cell(page, 0, 0), "Élie");
   await page.fill("#search", "");
   await page.waitForFunction(() => document.getElementById("rows").textContent === "5 rows");
@@ -180,12 +181,12 @@ test("filters, order, rules and duplicates change the table", async (t) => {
   await page.click("[data-key=other]");
   await page.selectOption("#choice-rule", "emails");
   for (const column of [0, 1, 2]) await page.click(`[data-key=draft-${column}]`);
-  await page.waitForSelector("text=1 would stay as they are");
+  await page.waitForSelector("text=1 would stay as it is");
   await page.click("[data-key=apply]");
   await settled(page);
   assert.deepEqual(await texts(page, 3, 5), ["zoe@example.org", "ada@example.org", "bob.example.org", "ada@example.org", ""]);
   await page.click("[data-key=unique]");
-  await page.waitForSelector("text=1 duplicate rows are left out.");
+  await page.waitForSelector("text=1 duplicate row is left out.");
   await settled(page);
   assert.equal(await rows(page), "4 rows out of 5");
   assert.deepEqual(await texts(page, 0, 4), [" Zoé ", "Ada", "Bob; Jr", "Élie"]);

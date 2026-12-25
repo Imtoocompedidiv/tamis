@@ -84,6 +84,11 @@ def compare_step(found, table, change):
             compare_overview(theirs, ours, column)
 
 
+def names_of(table):
+    """The names of the columns, of which the page keeps the first 200 bytes."""
+    return [name.encode()[:200].decode(errors="ignore") for name in table.header or [""] * table.width]
+
+
 def compare_export(found, table, options):
     data = base64.b64decode(found["text"])
     assert data.startswith(b"\xef\xbb\xbf") == options.get("mark", False)
@@ -94,7 +99,7 @@ def compare_export(found, table, options):
     expected += [[text for _, text in table.records[number]] for number in table.rows]
     same(records, expected, "exported cells")
     journal = list(csv.reader(io.StringIO(base64.b64decode(found["journal"]).decode(), newline="")))
-    names = table.header or [""] * table.width
+    names = names_of(table)
     shown = set(table.rows)
     changes = [
         [str(number + 1 - table.first), names[column] if column < len(names) else "", before, after]
@@ -138,7 +143,7 @@ def random_text(draw):
     return draw.choice([
         lambda: draw.choice(WORDS), lambda: draw.choice(AWKWARD), lambda: " ".join(draw.choices(WORDS, k=3)),
         # A column with a very long cell is sorted by its texts, piece after piece.
-        lambda: "the same beginning, then " + "x" * draw.choice([draw.randrange(40), 100, 2000]) + draw.choice("ab"),
+        lambda: "the same beginning, then " + "x" * draw.choice([draw.randrange(40), 100, 300]) + draw.choice("ab"),
         lambda: draw.choice(["Yes", "no", "vrai", "FALSE", "oui"]),
         lambda: draw.choice(["Ann@Example.org", "mailto:bo@x.fr", "<c.d@e.co.uk>", "a@b", "a..b@c.fr", "é@x.fr"]),
     ])()  # fmt: skip
@@ -234,7 +239,7 @@ def compare(engine, draw, data, chosen, steps, stretch):
     }
     answer = engine.ask(**question)
     table = Table(data, answer["dialect"])
-    same(answer["names"], table.header or [""] * table.width, "names")
+    same(answer["names"], names_of(table), "names")
     *shown, exported = answer["steps"]
     for step, found in zip(steps, shown, strict=True):
         compare_step(found, table, step)

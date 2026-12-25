@@ -9,7 +9,7 @@ import * as format from "./format.js";
 import { words } from "./words.js";
 
 /** Ways to say that nothing is known. */
-export const MARKERS = ["N/A", "NA", "#N/A", "NULL", "none", "nan", "néant", "n.c.", "-", "--", "?"];
+const MARKERS = ["N/A", "NA", "#N/A", "NULL", "none", "nan", "néant", "n.c.", "-", "--", "?"];
 const SIGNS = { euro: ["€", "EUR"], dollar: ["$", "USD"], pound: ["£", "GBP"], franc: ["CHF"] };
 
 /**
