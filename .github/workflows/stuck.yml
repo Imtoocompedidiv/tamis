@@ -1,0 +1,28 @@
+name: Stuck
+
+on:
+  push:
+    paths: [bench/stuck.mjs, .github/workflows/stuck.yml]
+
+permissions:
+  contents: read
+
+env:
+  RUSTUP_TOOLCHAIN: 1.97.1
+
+jobs:
+  stuck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install $RUSTUP_TOOLCHAIN --profile minimal --target wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm run build
+      - run: mkdir bench/files && cargo run --release --package tamis-cli -- generate 1000000000 bench/files/ledger.csv
+      - run: node bench/stuck.mjs bench/files/ledger.csv
+        env:
+          BROWSER_PATH: /usr/bin/google-chrome
