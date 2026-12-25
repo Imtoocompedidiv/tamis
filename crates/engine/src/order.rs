@@ -2,8 +2,8 @@
 //!
 //! Records with the same key stay in the order of the file.
 
-/// Sorts `records` by their keys of `words` words each, stored one after the
-/// other in `keys`, then by number. `each` receives, in order, the number of
+/// Sorts records by their keys of `words` words each, then by number. `keys`
+/// gives the words of all the keys. `each` receives, in order, the number of
 /// every record, its key, and whether the record before it has the same key.
 /// `before` is the key that precedes all of these, if there is one.
 ///
@@ -11,8 +11,8 @@
 /// the file; the stable sort of the standard library finds and merges them.
 pub fn sort(
     words: usize,
-    keys: &[u64],
-    records: &[u32],
+    keys: impl Iterator<Item = u64>,
+    records: impl Iterator<Item = u32>,
     before: Option<&[u64]>,
     each: impl FnMut(u32, &[u64], bool),
 ) {
@@ -27,14 +27,13 @@ pub fn sort(
 }
 
 fn sort_wide<const WORDS: usize>(
-    keys: &[u64],
-    records: &[u32],
+    mut keys: impl Iterator<Item = u64>,
+    records: impl Iterator<Item = u32>,
     before: Option<&[u64]>,
     mut each: impl FnMut(u32, &[u64], bool),
 ) {
-    let (keys, rest) = keys.as_chunks::<WORDS>();
-    assert!(rest.is_empty() && keys.len() == records.len());
-    let mut pairs: Vec<([u64; WORDS], u32)> = keys.iter().copied().zip(records.iter().copied()).collect();
+    let mut key = || [(); WORDS].map(|()| keys.next().expect("a key for each record"));
+    let mut pairs: Vec<([u64; WORDS], u32)> = records.map(|record| (key(), record)).collect();
     pairs.sort();
     let mut previous = before.map(|key| *key.first_chunk::<WORDS>().expect("a key of this width"));
     for (key, record) in pairs {
@@ -52,7 +51,8 @@ mod tests {
         let keys = [1, 5, 1, 7, 3, 0, 1, 5, 2, 2];
         let records = [10, 11, 20, 21, 5];
         let mut out = Vec::new();
-        sort(2, &keys, &records, Some(&[1, 5]), |record, key, same| out.push((record, key.to_vec(), same)));
+        let each = |record, key: &[u64], same| out.push((record, key.to_vec(), same));
+        sort(2, keys.into_iter(), records.into_iter(), Some(&[1, 5]), each);
         let expected = [
             (10, vec![1, 5], true),
             (21, vec![1, 5], true),

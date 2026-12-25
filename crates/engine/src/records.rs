@@ -90,7 +90,11 @@ impl Reader {
     pub fn room(&mut self, len: usize) -> &mut [u8] {
         let needed = self.filled + len + BLOCK;
         if self.buffer.len() < needed {
-            self.buffer.resize(needed, 0);
+            // Without the usual doubling: most of the memory of a worker is
+            // here. The margin is for the end of the last record.
+            let len = needed + needed / 32;
+            self.buffer.reserve_exact(len - self.buffer.len());
+            self.buffer.resize(len, 0);
         }
         &mut self.buffer[self.filled..][..len]
     }
@@ -120,6 +124,9 @@ impl Reader {
                 self.skipping = true;
                 self.hand_over(true, &mut each);
             }
+            // Nothing of ours is under way: the rest belongs to someone else,
+            // or to a record that was cut.
+            self.finished |= self.starts.is_empty() && self.origin + self.filled as u64 >= self.owned;
         }
         self.discard();
         !self.finished
@@ -163,10 +170,7 @@ impl Reader {
                 self.closes.push(known + (fields & through).count_ones());
                 closing &= closing - 1;
             }
-            while fields != 0 {
-                self.ends.push(base + fields.trailing_zeros());
-                fields &= fields - 1;
-            }
+            push_places(&mut self.ends, base, fields);
             self.seen += len;
             while starting != 0 {
                 let start = base + starting.trailing_zeros();
@@ -223,6 +227,24 @@ impl Reader {
             *offset -= from as u32;
         }
     }
+}
+
+/// Appends the places of the set bits, counted from `base`. They are written
+/// eight at a time, and those written in excess are taken back: a loop that
+/// goes round once or twice is easier to predict than one per bit.
+#[inline(always)]
+fn push_places(places: &mut Vec<u32>, base: u32, mut mask: u64) {
+    let count = mask.count_ones() as usize;
+    let len = places.len();
+    for _ in 0..count.div_ceil(8) {
+        let mut eight = [0; 8];
+        for place in &mut eight {
+            *place = base.wrapping_add(mask.trailing_zeros());
+            mask &= mask.wrapping_sub(1);
+        }
+        places.extend_from_slice(&eight);
+    }
+    places.truncate(len + count);
 }
 
 /// Complete records, next to each other in memory.
@@ -306,9 +328,15 @@ impl<'a> Record<'a> {
         Some(&self.bytes[start as usize..end])
     }
 
+    #[inline]
     pub fn raws(&self) -> impl Iterator<Item = &'a [u8]> {
-        let record = *self;
-        (0..self.len()).filter_map(move |field| record.raw(field))
+        let bytes = self.bytes;
+        let mut start = self.start as usize;
+        self.ends.iter().map(move |end| {
+            let raw = &bytes[start..*end as usize];
+            start = *end as usize + 1;
+            raw
+        })
     }
 
     /// The record as it is in the file, without its line end.

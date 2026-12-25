@@ -11,7 +11,7 @@
 use crate::bytes::{Reader, Writer};
 use crate::value::Kind;
 
-const SLOTS: usize = 4096;
+const SLOTS: usize = 8192;
 /// Three quarters: beyond that, runs of occupied slots get long.
 const MOST: usize = SLOTS / 4 * 3;
 /// Texts are kept to be shown; their hash is what identifies them.

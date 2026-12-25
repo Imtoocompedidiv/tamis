@@ -6,9 +6,10 @@
 use std::cell::RefCell;
 
 use tamis::clean::Recipe;
-use tamis::export::Format;
+use tamis::export::{Format, Names};
 use tamis::filter::Filter;
 use tamis::key::Keyer;
+use tamis::message;
 use tamis::order;
 use tamis::profile::{Overview, Plan};
 use tamis::quotes::State;
@@ -24,7 +25,8 @@ struct Session {
     worker: Worker,
     keyer: Option<Keyer>,
     sample: Option<Sample>,
-    overview: Option<Overview>,
+    /// Of the whole table, then of the records that a filter keeps.
+    overviews: [Option<Overview>; 2],
     block: Vec<u8>,
 }
 
@@ -41,20 +43,23 @@ impl Session {
         str::from_utf8(self.input.get(..len)?).ok()
     }
 
-    fn words(&self, from: usize, count: usize) -> Vec<u64> {
+    fn words(&self, from: usize, count: usize) -> impl Iterator<Item = u64> {
         let bytes = &self.input[from..][..count * 8];
-        bytes.as_chunks().0.iter().map(|word| u64::from_le_bytes(*word)).collect()
+        bytes.as_chunks().0.iter().map(|word| u64::from_le_bytes(*word))
     }
 
-    fn numbers(&self, from: usize, count: usize) -> Vec<u32> {
+    fn numbers(&self, from: usize, count: usize) -> impl Iterator<Item = u32> {
         let bytes = &self.input[from..][..count * 4];
-        bytes.as_chunks().0.iter().map(|number| u32::from_le_bytes(*number)).collect()
+        bytes.as_chunks().0.iter().map(|number| u32::from_le_bytes(*number))
     }
 
     fn show(&mut self, bytes: impl Into<Vec<u8>>) {
         self.output = bytes.into();
     }
 }
+
+/// Words of the keys that settle ties between texts.
+const DEEPER_WORDS: usize = 4;
 
 fn encoding(number: u32) -> Encoding {
     if number == 1 { Encoding::Windows1252 } else { Encoding::Utf8 }
@@ -156,34 +161,46 @@ pub extern "C" fn task_filter(len: usize) -> u32 {
     })
 }
 
-/// The input holds the description of the keys, then the bounds of the wanted
-/// ones if there are any: `floor` and `ceiling` words. Returns the number of
-/// words per key.
+/// The input holds the description of the keys. Texts are taken from `depth`
+/// keys further. Returns the number of words per key.
 #[unsafe(no_mangle)]
-pub extern "C" fn task_keys(len: usize, floor: usize, ceiling: usize, depth: usize) -> usize {
+pub extern "C" fn task_keys(len: usize, depth: usize, sorted: u32) -> usize {
     with(|session| {
         let Some(mut keyer) = session.text(len).and_then(Keyer::parse) else { return 0 };
         for _ in 0..depth {
-            keyer = keyer.deeper(4);
+            keyer = keyer.deeper(DEEPER_WORDS);
         }
-        let from = len.next_multiple_of(8);
-        let bound = |from, words| (words > 0).then(|| session.words(from, words));
-        let range = Range { floor: bound(from, floor), ceiling: bound(from + 8 * floor, ceiling) };
         let words = keyer.words();
         session.keyer = Some(keyer.clone());
-        session.worker.keys(keyer, range);
+        session.worker.keys(keyer, sorted == 1);
         words
     })
 }
 
-/// Counts what the rules would change. Writes the new file as well if `to` is
-/// a delimiter, and the journal if asked to.
+/// Bounds of the keys wanted from the next stretches, as words: those of the
+/// key, then the number of the record. Zero words is no bound.
 #[unsafe(no_mangle)]
-pub extern "C" fn task_clean(to: u8, windows_line_ends: u32, journal: u32) {
+pub extern "C" fn restrict(floor: usize, ceiling: usize) {
+    with(|session| {
+        let bound = |from, words| (words > 0).then(|| session.words(from, words).collect());
+        let range = Range { floor: bound(0, floor), ceiling: bound(8 * floor, ceiling) };
+        session.worker.restrict(range);
+    });
+}
+
+/// Counts what the rules would change. Writes the new file as well if `to` is
+/// a delimiter, and the journal if the input holds the names of the columns.
+#[unsafe(no_mangle)]
+pub extern "C" fn task_clean(len: usize, to: u8, windows_line_ends: u32, first_row: u32) {
     with(|session| {
         let from = session.worker.delimiter();
+        let names = session.text(len).filter(|names| !names.is_empty());
+        let journal = names.map(|names| Names {
+            columns: names.split(message::FIELD).map(str::to_owned).collect(),
+            first_row,
+        });
         let format = (to != 0).then_some(Format { from, to, windows_line_ends: windows_line_ends == 1 });
-        session.worker.clean(format, journal == 1);
+        session.worker.clean(format, journal);
     });
 }
 
@@ -191,7 +208,7 @@ pub extern "C" fn task_clean(to: u8, windows_line_ends: u32, journal: u32) {
 #[unsafe(no_mangle)]
 pub extern "C" fn task_show(count: usize, longest: usize) {
     with(|session| {
-        let wanted = session.numbers(0, count);
+        let wanted = session.numbers(0, count).collect();
         session.worker.show(wanted, longest);
     });
 }
@@ -222,25 +239,17 @@ pub extern "C" fn survey(len: usize) -> f64 {
     })
 }
 
-/// Starts on the stretch in the room. The input holds the mask of the records
-/// to leave out, `hidden` bytes long. Returns 0 if `entry` is not a state.
+/// Starts on the stretch in the room. The input holds a mask of `mask` bytes:
+/// the only records to take if `only` is 1, otherwise those to leave out.
+/// Returns 0 if `entry` is not a state.
 #[unsafe(no_mangle)]
-pub extern "C" fn begin(entry: u8, owned: f64, base: u32, hidden: usize) -> u32 {
+pub extern "C" fn begin(entry: u8, owned: f64, base: u32, mask: usize, only: u32) -> u32 {
     with(|session| {
         let Some(entry) = State::from_index(entry) else { return 0 };
-        let hidden = Mask(session.input[..hidden].to_vec());
-        session.worker.begin(entry, owned as u64, base, hidden);
+        let mask = Mask { bits: session.input[..mask].to_vec(), only: only == 1 };
+        session.worker.begin(entry, owned as u64, base, mask);
         1
     })
-}
-
-/// For keys: the input holds the numbers of the wanted records.
-#[unsafe(no_mangle)]
-pub extern "C" fn only(count: usize) {
-    with(|session| {
-        let wanted = session.numbers(0, count);
-        session.worker.only(wanted);
-    });
 }
 
 /// Reads the `len` bytes written in the room. Returns 1 if more are needed.
@@ -312,20 +321,30 @@ pub extern "C" fn show_cleaned() {
     });
 }
 
+/// End of each record in the new text.
+#[unsafe(no_mangle)]
+pub extern "C" fn show_ends() {
+    with(|session| {
+        let ends = little_endian(session.worker.cleaned().1);
+        session.show(ends);
+    });
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn show_journal() {
     with(|session| {
-        let journal = session.worker.cleaned().1.to_vec();
+        let journal = session.worker.logged().0.to_vec();
         session.show(journal);
     });
 }
 
-/// Three doubles per part to copy: bytes of the new text before it, start, end.
+/// Three doubles per record to copy: its place among those written, its start
+/// and its end in the stretch.
 #[unsafe(no_mangle)]
 pub extern "C" fn show_copies() {
     with(|session| {
-        let copies = session.worker.cleaned().2;
-        let numbers = copies.iter().flat_map(|copy| [copy.after as f64, copy.from as f64, copy.to as f64]);
+        let copies = session.worker.logged().1;
+        let numbers = copies.iter().flat_map(|copy| [copy.index as f64, copy.from as f64, copy.to as f64]);
         let bytes: Vec<u8> = numbers.flat_map(f64::to_le_bytes).collect();
         session.show(bytes);
     });
@@ -369,42 +388,44 @@ pub extern "C" fn show_progress() {
 
 // Putting together what the workers gathered.
 
-/// The input holds the plans.
+/// The input holds the plans. There is room for two overviews.
 #[unsafe(no_mangle)]
-pub extern "C" fn overview(len: usize) -> u32 {
+pub extern "C" fn overview(which: usize, len: usize) -> u32 {
     with(|session| {
         let plans = Plan::read_all(&session.input[..len]);
-        session.overview = plans.as_ref().map(|plans| Overview::new(plans, session.worker.view()));
+        session.overviews[which] = plans.as_ref().map(|plans| Overview::new(plans, session.worker.view()));
         plans.is_some().into()
     })
 }
 
 /// The input holds what [`show_profile`] gave in another module.
 #[unsafe(no_mangle)]
-pub extern "C" fn absorb(len: usize) -> u32 {
+pub extern "C" fn absorb(which: usize, len: usize) -> u32 {
     with(|session| {
-        let absorbed = session.overview.as_mut().and_then(|overview| overview.absorb(&session.input[..len]));
+        let absorbed =
+            session.overviews[which].as_mut().and_then(|overview| overview.absorb(&session.input[..len]));
         absorbed.is_some().into()
     })
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn show_overview() {
+pub extern "C" fn show_overview(which: usize) {
     with(|session| {
-        let description = session.overview.as_ref().map_or_else(String::new, Overview::describe);
+        let description = session.overviews[which].as_ref().map_or_else(String::new, Overview::describe);
         session.show(description);
     });
 }
 
-/// Shows the ranks of the values of a column as `hash:rank`, separated by
-/// spaces. Returns 0 if its values are not all known.
+/// Shows the ranks of the values of a column as `hash:rank`, separated by unit
+/// separators, which is what a [`Keyer`] reads. Returns 0 if its values are not
+/// all known.
 #[unsafe(no_mangle)]
 pub extern "C" fn show_ranks(column: usize) -> u32 {
     with(|session| {
-        let summary = session.overview.as_ref().and_then(|overview| overview.columns().get(column));
+        let summary = session.overviews[0].as_ref().and_then(|overview| overview.columns().get(column));
         let Some(ranks) = summary.and_then(|summary| summary.ranks()) else { return 0 };
         let text: Vec<String> = ranks.iter().map(|(hash, rank)| format!("{hash:x}:{rank}")).collect();
-        session.show(text.join(" "));
+        session.show(text.join("\u{1f}"));
         1
     })
 }
@@ -413,7 +434,7 @@ pub extern "C" fn show_ranks(column: usize) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn shared(column: usize) -> usize {
     with(|session| {
-        let summary = session.overview.as_ref().and_then(|overview| overview.columns().get(column));
+        let summary = session.overviews[0].as_ref().and_then(|overview| overview.columns().get(column));
         summary.map_or(0, |summary| summary.shared())
     })
 }
@@ -425,20 +446,19 @@ pub extern "C" fn shared(column: usize) -> usize {
 #[unsafe(no_mangle)]
 pub extern "C" fn sort(words: usize, count: usize, after: u32) {
     with(|session| {
-        let before = (after == 1).then(|| session.words(0, words));
+        let before = (after == 1).then(|| session.words(0, words).collect::<Vec<_>>());
         let from = if after == 1 { words * 8 } else { 0 };
         let keys = session.words(from, words * count);
         let records = session.numbers(from + words * count * 8, count);
-        let keyer = session.keyer.take();
+        let keyer = session.keyer.as_ref();
         let mut sorted = Vec::with_capacity(count * 4 + count.div_ceil(8));
         let mut ties = vec![0u8; count.div_ceil(8)];
-        order::sort(words, &keys, &records, before.as_deref(), |record, key, same| {
+        order::sort(words, keys, records, before.as_deref(), |record, key, same| {
             let index = sorted.len() / 4;
             sorted.extend_from_slice(&record.to_le_bytes());
-            let open = keyer.as_ref().is_none_or(|keyer| !keyer.is_text() || keyer.goes_on(key[words - 1]));
+            let open = keyer.is_none_or(|keyer| !keyer.is_text() || keyer.goes_on(key[words - 1]));
             ties[index / 8] |= u8::from(same && open) << (index % 8);
         });
-        session.keyer = keyer;
         sorted.extend_from_slice(&ties);
         session.show(sorted);
     });

@@ -5,10 +5,12 @@
 //! and what was found out about it counts for all its occurrences.
 
 use crate::bytes::{Reader, Writer};
+use crate::date::Order;
 use crate::distinct::Distinct;
 use crate::frequent::{Facts, Frequent, SHOWN};
 use crate::hash::hash;
 use crate::json::Json;
+use crate::number::Comma;
 use crate::profile::Plan;
 use crate::scale::COUNTS;
 use crate::text::{self, Encoding};
@@ -192,6 +194,9 @@ impl Column {
     /// Shortens the shared beginning to what this text has too. In most columns
     /// nothing is left of it after a few values.
     fn share(&mut self, text: &str) {
+        if self.shared.as_ref().is_some_and(|shared| text.as_bytes().starts_with(shared)) {
+            return;
+        }
         let mut folded = Vec::new();
         text::fold(text, &mut folded);
         match &mut self.shared {
@@ -325,6 +330,8 @@ impl Summary {
         let kind = totals.kind();
         json.object(|json| {
             json.key("kind").string(kind.name());
+            json.key("decimalComma").boolean(self.column.plan.habits.comma == Comma::Decimal);
+            json.key("monthFirst").boolean(self.column.plan.habits.order == Order::MonthFirst);
             json.key("cells").count(totals.cells());
             json.key("empty").count(totals.of(Kind::Empty));
             json.key("exceptions").count(totals.exceptions());

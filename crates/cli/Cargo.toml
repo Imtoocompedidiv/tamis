@@ -11,4 +11,5 @@ name = "tamis"
 path = "src/main.rs"
 
 [dependencies]
+csv = "1.4"
 tamis = { path = "../engine" }

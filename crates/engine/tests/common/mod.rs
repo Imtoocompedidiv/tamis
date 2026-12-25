@@ -23,12 +23,17 @@ pub fn reference(file: &[u8], delimiter: u8) -> Table {
 /// The cells read by Tamis in one stretch per pair of successive cuts. Each
 /// stretch only knows what the surveys of the stretches before it say.
 pub fn cells_in_chunks(file: &[u8], delimiter: u8, cuts: &[usize], piece: usize) -> Table {
+    cells_up_to(file, delimiter, cuts, piece, usize::MAX)
+}
+
+/// The same with records cut past `longest` bytes.
+pub fn cells_up_to(file: &[u8], delimiter: u8, cuts: &[usize], piece: usize, longest: usize) -> Table {
     let bounds: Vec<usize> = [0].into_iter().chain(cuts.iter().copied()).chain([file.len()]).collect();
     let mut table = Table::new();
     let mut entry = State::Between;
     for pair in bounds.windows(2) {
         let (start, end) = (pair[0], pair[1]);
-        table.extend(cells_of_stretch(file, delimiter, entry, start, end, piece));
+        table.extend(cells_of_stretch(file, delimiter, entry, start, end, piece, longest));
         entry = survey(&file[start..end], delimiter).passage.exit(entry);
     }
     table
@@ -41,9 +46,10 @@ fn cells_of_stretch(
     start: usize,
     end: usize,
     piece: usize,
+    longest: usize,
 ) -> Table {
     let mut table = Table::new();
-    let mut reader = Reader::default();
+    let mut reader = Reader::with_longest(longest);
     reader.begin(delimiter, entry, (end - start) as u64);
     let mut at = start;
     loop {
@@ -57,6 +63,8 @@ fn cells_of_stretch(
             }
         });
         if !more {
+            // No stretch reads more than its own bytes and one record.
+            assert!(at <= longest.saturating_add(end + 2 * piece), "{at} bytes read for {start}..{end}");
             return table;
         }
     }

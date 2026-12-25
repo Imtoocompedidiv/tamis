@@ -20,6 +20,14 @@ impl Format {
     }
 }
 
+/// How the journal names rows and columns.
+#[derive(Clone, Debug, Default)]
+pub struct Names {
+    pub columns: Vec<String>,
+    /// Number of the first record of the file: a header is not a row.
+    pub first_row: u32,
+}
+
 /// Counts and examples of what each rule did.
 #[derive(Clone, Debug, Default)]
 pub struct Tally {
@@ -86,14 +94,14 @@ impl Cleaner {
 
     /// Applies the rules to a record. With `out`, writes the new record and its
     /// line end there. With `journal`, writes one line per changed cell: number
-    /// of the record, column, text before, text after.
+    /// of the row, name of the column, text before, text after.
     pub fn record(
         &mut self,
         record: &Record,
         number: u32,
         view: &View,
         mut out: Option<(&mut Vec<u8>, &Format)>,
-        mut journal: Option<&mut Vec<u8>>,
+        mut journal: Option<(&mut Vec<u8>, &Names)>,
     ) {
         let line = out.as_ref().map_or(0, |(out, _)| out.len());
         for (column, raw) in record.raws().enumerate() {
@@ -116,10 +124,12 @@ impl Cleaner {
                 changed |= outcome == Outcome::Changed;
                 self.tallies[rule].note(outcome, number, column, before, after);
             });
-            if let Some(journal) = &mut journal
+            if let Some((journal, names)) = &mut journal
                 && changed
             {
-                journal.extend_from_slice(format!("{},{},", u64::from(number) + 1, column + 1).as_bytes());
+                journal.extend_from_slice(format!("{},", number + names.first_row).as_bytes());
+                write_cell(names.columns.get(column).map_or("", String::as_str), b',', journal);
+                journal.push(b',');
                 write_cell(original, b',', journal);
                 journal.push(b',');
                 write_cell(&self.text, b',', journal);

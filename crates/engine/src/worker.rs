@@ -2,7 +2,7 @@
 //! records. Everything it returns fits in a message.
 
 use crate::clean::Recipe;
-use crate::export::{Cleaner, Format, Tally};
+use crate::export::{Cleaner, Format, Names, Tally};
 use crate::fetch::Fetch;
 use crate::filter::Filter;
 use crate::json::Json;
@@ -15,23 +15,18 @@ use crate::records::{Batch, Reader};
 use crate::text::Encoding;
 use crate::view::{Scratch, View};
 
-/// Records of a stretch that are left out of a task, one bit each.
+/// Records of a stretch that a task leaves out, or the only ones that it takes:
+/// one bit each. An empty mask leaves nothing out.
 #[derive(Clone, Debug, Default)]
-pub struct Mask(pub Vec<u8>);
+pub struct Mask {
+    pub bits: Vec<u8>,
+    pub only: bool,
+}
 
 impl Mask {
-    /// A mask that is too short, or empty, leaves the others in.
     #[inline]
-    pub fn hides(&self, record: usize) -> bool {
-        self.0.get(record / 8).is_some_and(|byte| byte >> (record % 8) & 1 == 1)
-    }
-
-    fn set(&mut self, record: usize) {
-        let byte = record / 8;
-        if self.0.len() <= byte {
-            self.0.resize(byte + 1, 0);
-        }
-        self.0[byte] |= 1 << (record % 8);
+    fn keeps(&self, record: usize) -> bool {
+        self.bits.get(record / 8).is_some_and(|byte| byte >> (record % 8) & 1 == 1) == self.only
     }
 }
 
@@ -43,12 +38,21 @@ pub struct Range {
     pub ceiling: Option<Vec<u64>>,
 }
 
+impl Range {
+    fn holds(&self, key: &[u64], record: u32) -> bool {
+        let compare =
+            |bound: &Vec<u64>| key.iter().copied().chain([record.into()]).cmp(bound.iter().copied());
+        self.floor.as_ref().is_none_or(|floor| compare(floor).is_gt())
+            && self.ceiling.as_ref().is_none_or(|ceiling| compare(ceiling).is_le())
+    }
+}
+
 /// Part of a new file that is a copy of the old one: a record too long to go
 /// through the rules.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Copy {
-    /// Bytes of the output that come before it.
-    pub after: usize,
+    /// Its place among the records written, whose text is empty.
+    pub index: usize,
     /// Where it is in the stretch.
     pub from: u64,
     pub to: u64,
@@ -60,16 +64,16 @@ enum Task {
     Profile(Profile),
     Filter {
         filter: Filter,
-        found: Mask,
+        found: Vec<u8>,
         count: u32,
     },
+    /// Keys, sorted or in the order of the records.
     Keys {
         keyer: Keyer,
+        sorted: bool,
         range: Range,
         keys: Vec<u64>,
         records: Vec<u32>,
-        wanted: Option<Vec<u32>>,
-        next: usize,
     },
     /// Records to show.
     Show(Fetch),
@@ -77,10 +81,12 @@ enum Task {
     Clean {
         cleaner: Cleaner,
         format: Option<Format>,
-        journal: bool,
+        journal: Option<Names>,
         out: Vec<u8>,
         log: Vec<u8>,
         copies: Vec<Copy>,
+        /// End of each record in `out`.
+        ends: Vec<u32>,
     },
 }
 
@@ -100,8 +106,7 @@ struct Stretch {
     /// Number of its first record in the whole file.
     base: u32,
     length: u64,
-    /// Records left out of the task.
-    hidden: Mask,
+    mask: Mask,
 }
 
 /// Working space for cells.
@@ -149,11 +154,19 @@ impl Worker {
     }
 
     pub fn filter(&mut self, filter: Filter) {
-        self.task = Task::Filter { filter, found: Mask::default(), count: 0 };
+        self.task = Task::Filter { filter, found: Vec::new(), count: 0 };
     }
 
-    pub fn keys(&mut self, keyer: Keyer, range: Range) {
-        self.task = Task::Keys { keyer, range, keys: Vec::new(), records: Vec::new(), wanted: None, next: 0 };
+    pub fn keys(&mut self, keyer: Keyer, sorted: bool) {
+        let (keys, records) = (Vec::new(), Vec::new());
+        self.task = Task::Keys { keyer, sorted, range: Range::default(), keys, records };
+    }
+
+    /// Restricts the keys taken from the next stretches.
+    pub fn restrict(&mut self, wanted: Range) {
+        if let Task::Keys { range, .. } = &mut self.task {
+            *range = wanted;
+        }
     }
 
     /// Shows records of the next stretch, given by their numbers in it, with at
@@ -162,7 +175,7 @@ impl Worker {
         self.task = Task::Show(Fetch::new(wanted, longest));
     }
 
-    pub fn clean(&mut self, format: Option<Format>, journal: bool) {
+    pub fn clean(&mut self, format: Option<Format>, journal: Option<Names>) {
         self.task = Task::Clean {
             cleaner: Cleaner::new(&self.view.recipe),
             format,
@@ -170,6 +183,7 @@ impl Worker {
             out: Vec::new(),
             log: Vec::new(),
             copies: Vec::new(),
+            ends: Vec::new(),
         };
     }
 
@@ -187,34 +201,26 @@ impl Worker {
 
     /// Starts on the stretch whose first bytes are in the room. `owned` bytes
     /// of it are ours. `base` is the number of its first record.
-    pub fn begin(&mut self, entry: State, owned: u64, base: u32, hidden: Mask) {
+    pub fn begin(&mut self, entry: State, owned: u64, base: u32, mask: Mask) {
         self.reader.begin(self.delimiter, entry, owned);
         self.marks.clear();
-        self.stretch = Stretch { base, length: owned, hidden };
+        self.stretch = Stretch { base, length: owned, mask };
         match &mut self.task {
             Task::None | Task::Profile(_) | Task::Show(_) => {}
             Task::Filter { found, count, .. } => {
-                found.0.clear();
+                found.clear();
                 *count = 0;
             }
-            Task::Keys { keys, records, next, .. } => {
+            Task::Keys { keys, records, .. } => {
                 keys.clear();
                 records.clear();
-                *next = 0;
             }
-            Task::Clean { out, log, copies, .. } => {
+            Task::Clean { out, log, copies, ends, .. } => {
                 out.clear();
                 log.clear();
                 copies.clear();
+                ends.clear();
             }
-        }
-    }
-
-    /// For a task on keys: the records of the stretch whose keys are wanted, in
-    /// increasing order. The keys are then given in this order, unsorted.
-    pub fn only(&mut self, records: Vec<u32>) {
-        if let Task::Keys { wanted, .. } = &mut self.task {
-            *wanted = Some(records);
         }
     }
 
@@ -235,10 +241,8 @@ impl Worker {
 
     fn finish(&mut self) {
         match &mut self.task {
-            Task::Keys { keyer, range, keys, records, wanted: None, .. } => {
-                sort_run(keyer.words(), range, keys, records)
-            }
-            Task::Filter { found, .. } => found.0.resize((self.marks.records() as usize).div_ceil(8), 0),
+            Task::Keys { keyer, sorted: true, keys, records, .. } => sort_run(keyer.words(), keys, records),
+            Task::Filter { found, .. } => found.resize((self.marks.records() as usize).div_ceil(8), 0),
             Task::Clean { copies, .. } => {
                 if let Some(copy) = copies.last_mut()
                     && copy.to == u64::MAX
@@ -278,7 +282,7 @@ impl Worker {
     /// Records of the stretch that match, one bit each, and their number.
     pub fn found(&self) -> (&[u8], u32) {
         match &self.task {
-            Task::Filter { found, count, .. } => (&found.0, *count),
+            Task::Filter { found, count, .. } => (found, *count),
             _ => (&[], 0),
         }
     }
@@ -291,12 +295,19 @@ impl Worker {
         }
     }
 
-    /// The new text of the stretch, the lines of the journal, and the parts to
-    /// copy.
-    pub fn cleaned(&self) -> (&[u8], &[u8], &[Copy]) {
+    /// The new text of the stretch, with the end of each record in it.
+    pub fn cleaned(&self) -> (&[u8], &[u32]) {
         match &self.task {
-            Task::Clean { out, log, copies, .. } => (out, log, copies),
-            _ => (&[], &[], &[]),
+            Task::Clean { out, ends, .. } => (out, ends),
+            _ => (&[], &[]),
+        }
+    }
+
+    /// The lines of the journal, and the parts to copy.
+    pub fn logged(&self) -> (&[u8], &[Copy]) {
+        match &self.task {
+            Task::Clean { log, copies, .. } => (log, copies),
+            _ => (&[], &[]),
         }
     }
 
@@ -323,7 +334,7 @@ impl Worker {
 impl Task {
     /// `first` is the number of the first record of the batch in the stretch.
     fn batch(&mut self, batch: &Batch, first: u32, view: &View, stretch: &Stretch, space: &mut Space) {
-        let kept = |index: usize| !stretch.hidden.hides(first as usize + index);
+        let kept = |index: usize| stretch.mask.keeps(first as usize + index);
         match self {
             Task::None => {}
             Task::Show(fetch) => fetch.batch(batch, view),
@@ -331,28 +342,29 @@ impl Task {
             Task::Filter { filter, found, count } => {
                 filter.batch(batch, view, &mut space.scratch, |index| {
                     if kept(index) {
-                        found.set(first as usize + index);
+                        let record = first as usize + index;
+                        if found.len() <= record / 8 {
+                            found.resize(record / 8 + 1, 0);
+                        }
+                        found[record / 8] |= 1 << (record % 8);
                         *count += 1;
                     }
                 });
             }
-            Task::Keys { keyer, keys, records, wanted, next, .. } => {
+            Task::Keys { keyer, range, keys, records, .. } => {
                 for (index, record) in batch.records().enumerate() {
-                    let number = first + index as u32;
-                    let taken = match wanted {
-                        Some(wanted) if wanted.get(*next) == Some(&number) => {
-                            *next += 1;
-                            true
+                    let number = stretch.base + first + index as u32;
+                    let from = keys.len();
+                    if kept(index) && keyer.push(&record, view, &mut space.work, keys) {
+                        if range.holds(&keys[from..], number) {
+                            records.push(number);
+                        } else {
+                            keys.truncate(from);
                         }
-                        Some(_) => false,
-                        None => kept(index),
-                    };
-                    if taken && keyer.push(&record, view, &mut space.work, keys) {
-                        records.push(stretch.base + number);
                     }
                 }
             }
-            Task::Clean { cleaner, format, journal, out, log, copies } => {
+            Task::Clean { cleaner, format, journal, out, log, copies, ends } => {
                 for (index, record) in batch.records().enumerate() {
                     let start = batch.offset(index);
                     if let Some(copy) = copies.last_mut()
@@ -364,32 +376,27 @@ impl Task {
                         continue;
                     }
                     if batch.is_cut() && index + 1 == batch.len() {
-                        copies.push(Copy { after: out.len(), from: start, to: u64::MAX });
+                        copies.push(Copy { index: ends.len(), from: start, to: u64::MAX });
+                        ends.push(out.len() as u32);
                         continue;
                     }
                     let number = stretch.base + first + index as u32;
-                    let out = format.as_ref().map(|format| (&mut *out, format));
-                    cleaner.record(&record, number, view, out, journal.then_some(&mut *log));
+                    let target = format.as_ref().map(|format| (&mut *out, format));
+                    let journal = journal.as_ref().map(|names| (&mut *log, names));
+                    cleaner.record(&record, number, view, target, journal);
+                    ends.push(out.len() as u32);
                 }
             }
         }
     }
 }
 
-/// Puts the keys of a stretch in order and drops those out of range.
-fn sort_run(words: usize, range: &Range, keys: &mut Vec<u64>, records: &mut Vec<u32>) {
-    let beyond = |bound: &Option<Vec<u64>>, key: &[u64], record: u32| {
-        bound.as_ref().map(|bound| key.iter().copied().chain([record.into()]).gt(bound.iter().copied()))
-    };
+fn sort_run(words: usize, keys: &mut Vec<u64>, records: &mut Vec<u32>) {
     let (mut sorted_keys, mut sorted_records) =
         (Vec::with_capacity(keys.len()), Vec::with_capacity(records.len()));
-    order::sort(words, keys, records, None, |record, key, _| {
-        if beyond(&range.floor, key, record) != Some(false)
-            && beyond(&range.ceiling, key, record) != Some(true)
-        {
-            sorted_keys.extend_from_slice(key);
-            sorted_records.push(record);
-        }
+    order::sort(words, keys.iter().copied(), records.iter().copied(), None, |record, key, _| {
+        sorted_keys.extend_from_slice(key);
+        sorted_records.push(record);
     });
     (*keys, *records) = (sorted_keys, sorted_records);
 }
