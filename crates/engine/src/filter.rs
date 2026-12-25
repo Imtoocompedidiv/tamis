@@ -70,13 +70,7 @@ impl Condition {
             return (record.len() != width) != self.negated;
         }
         if let Test::Contains(needle) = &self.test {
-            // Most records are settled by looking at them whole.
-            let text = record.text();
-            if view.recipe.is_empty()
-                && needle.suits_raw_text()
-                && text.is_ascii()
-                && !needle.is_in_ascii(text)
-            {
+            if view.recipe.is_empty() && !needle.may_be_in_raw(record.text()) {
                 return self.negated;
             }
         }

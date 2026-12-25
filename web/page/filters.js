@@ -18,6 +18,8 @@ export class Filters {
       clearTimeout(this.waiting);
       this.waiting = setTimeout(() => this.search(), PAUSE);
     });
+    // Whoever leaves the field does not wait.
+    this.input.addEventListener("change", () => this.search());
     this.input.addEventListener("keydown", ({ key }) => key === "Enter" && this.search());
   }
 

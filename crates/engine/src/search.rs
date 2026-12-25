@@ -1,6 +1,6 @@
 //! Search of a few characters, without regard to capitals or accents.
 
-use crate::masks::{BLOCK, matches_ignoring_case};
+use crate::masks::{BLOCK, matches_ignoring_case, occurrences};
 use crate::text::fold;
 
 /// What is looked for, already folded.
@@ -14,10 +14,21 @@ impl Needle {
         Self(folded)
     }
 
-    /// Whether raw text, quotes included, can be searched as it is: the needle
-    /// must not hold a character that the file writes in another way.
-    pub fn suits_raw_text(&self) -> bool {
-        self.0.is_ascii() && !self.0.contains(&b'"')
+    /// Whether the content of a record may hold the needle, judging by its raw
+    /// text, quotes included. Most records are settled by this alone.
+    pub fn may_be_in_raw(&self, text: &[u8]) -> bool {
+        let same = self.0.is_ascii() && !self.0.contains(&b'"') && text.is_ascii();
+        !same || self.is_in_ascii(text) || self.is_parted_by_quote(text)
+    }
+
+    /// Whether a quote stands between two characters that follow one another in
+    /// the needle. If it closes the field it is not read: `"x"y` holds `xy`.
+    fn is_parted_by_quote(&self, text: &[u8]) -> bool {
+        occurrences(text, b'"').any(|at| {
+            let (Some(before), Some(after)) = (at.checked_sub(1), text.get(at + 1)) else { return false };
+            let pair = [text[before], *after];
+            self.0.windows(2).any(|two| two.eq_ignore_ascii_case(&pair))
+        })
     }
 
     pub fn is_in(&self, text: &str, folded: &mut Vec<u8>) -> bool {
@@ -84,6 +95,13 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn quotes_that_are_not_read_part_nothing() {
+        let may = |needle, text: &str| Needle::new(needle).may_be_in_raw(text.as_bytes());
+        assert!(may("xy", "\"X\"y,z") && may("a,b", "\"a,\"b") && may("1\"", "a") && may("e", "é"));
+        assert!(!may("xy", "\"x\",y") && !may("xy", "\"x\"\"y\"") && !may("ab", "\"a\",\"b\""));
     }
 
     #[test]

@@ -360,8 +360,18 @@ main {
   overflow-anchor: none;
 }
 
+/* The heads that stay in place would hide the ring of the grid itself. */
 .grid:focus-visible {
-  outline-offset: -3px;
+  outline: none;
+}
+
+#table:has(.grid:focus-visible)::after {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  border: 2px solid var(--brass);
+  pointer-events: none;
 }
 
 .heads-group {
@@ -868,6 +878,10 @@ footer {
   white-space: nowrap;
 }
 
+#cell .exact {
+  max-height: 66px;
+}
+
 .where {
   color: var(--soft);
 }
@@ -946,12 +960,24 @@ footer {
     padding: 8px 10px;
   }
 
+  /* The field shares its line with the buttons, and the filters come below. */
   .filtering {
-    flex-basis: 100%;
+    display: contents;
   }
 
   .filtering input {
-    width: 100%;
+    flex: 1;
+    order: -1;
+    width: 0;
+  }
+
+  .filters {
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .filters:empty {
+    display: none;
   }
 
   #panel {
