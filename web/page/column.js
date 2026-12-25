@@ -17,7 +17,7 @@ export function columnPanel(session, column) {
   return [
     el("p.what", {}, `${text.kinds[overview.kind]}, ${factOf(overview)}`),
     el("div.actions", {}, sortButtons(session, column)),
-    overview.histogram && distribution(session, column, overview),
+    overview.lowest && overview.histogram && distribution(session, column, overview),
     facts(session, column, overview),
     oddities(session, column, overview),
     frequent(session, column, overview),

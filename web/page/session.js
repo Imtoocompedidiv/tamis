@@ -47,7 +47,7 @@ export class Session {
 
   /**
    * @param {import("../engine/source.js").Description} source
-   * @param {{ name: string, fictional?: boolean }} about
+   * @param {{ name: string, fictional?: boolean, publisher?: { name: string, link: string } }} about
    * @param {object} [chosen] Dialect that the user knows better.
    */
   async open(source, about, chosen = {}) {

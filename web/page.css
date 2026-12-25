@@ -815,6 +815,10 @@ main {
   gap: 8px;
 }
 
+.samples button {
+  text-align: left;
+}
+
 .downloads {
   display: grid;
   gap: 8px;

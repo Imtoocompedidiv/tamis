@@ -295,7 +295,11 @@ impl Summary {
     pub fn distinct(&self) -> (f64, bool) {
         match self.column.frequent.is_exact() {
             true => (self.values().count() as f64, true),
-            false => (self.column.distinct.estimate().round(), false),
+            false => {
+                // The estimate may exceed the number of cells there are.
+                let filled = self.totals().cells() - self.totals().of(Kind::Empty);
+                (self.column.distinct.estimate().round().min(filled as f64), false)
+            }
         }
     }
 
@@ -373,14 +377,14 @@ impl Summary {
             json.key("mean").number(if kind.is_number() { totals.sum / numbers as f64 } else { f64::NAN });
             let json = json.key("histogram");
             match &self.column.plan.scale {
-                Some(scale) if kind.is_number() || kind == Kind::Date => json.object(|json| {
+                Some(scale) => json.object(|json| {
                     json.key("bounds")
                         .array(|json| scale.bounds.iter().for_each(|bound| json.number(*bound)));
                     json.key("counts").array(|json| {
                         totals.bars[..scale.counts()].iter().for_each(|count| json.count(*count));
                     });
                 }),
-                _ => json.null(),
+                None => json.null(),
             }
             json.key("top").array(|json| {
                 for item in most_seen(self.values(), TOP) {

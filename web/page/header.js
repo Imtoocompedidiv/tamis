@@ -79,16 +79,19 @@ export function factOf(overview) {
 export function shapeOf({ columns, selection }, column) {
   const all = columns[column];
   const some = selection?.[column];
-  if (all.histogram) return { counts: ends(all.histogram.counts), kept: some?.histogram && ends(some.histogram.counts) };
+  // Without numbers in the sample, a column has no scale prepared for them.
+  if (all.lowest && all.histogram) {
+    // The first and the last bar hold what lies outside the scale, if anything.
+    const { counts } = all.histogram;
+    const bars = (histogram) => histogram.counts.slice(counts[0] ? 0 : 1, counts.at(-1) ? undefined : -1);
+    return { counts: bars(all.histogram), kept: some?.histogram && bars(some.histogram) };
+  }
   const top = all.top.slice(0, MOST_VALUES);
   // Values that hardly ever come back make no pile.
   if (!top.length || (!all.exact && top[0].seen * 100 < all.cells)) return { flat: all.cells > all.empty, counts: [] };
   const seen = new Map(some?.top.map(({ text, seen }) => [text, seen]));
   return { counts: top.map(({ seen }) => seen), kept: some && top.map(({ text }) => seen.get(text) ?? 0) };
 }
-
-/** The first and the last bar hold what lies outside the scale, if anything. */
-const ends = (counts) => counts.slice(counts[0] ? 0 : 1, counts.at(-1) ? undefined : -1);
 
 function liveCounts({ counts, file }, column) {
   const from = 1 + column * COUNTS + 1;

@@ -228,7 +228,8 @@ export class Grid {
       this.session.engine.window(block * BLOCK, block * BLOCK + size).then(
         (rows) => {
           if (this.file !== file || this.epoch !== epoch) return;
-          this.blocks.get(block).rows = rows;
+          const kept = this.blocks.get(block);
+          if (kept) kept.rows = rows;
           if (!this.measured && rows.length) this.measure(rows);
           this.draw();
           this.tellCell();

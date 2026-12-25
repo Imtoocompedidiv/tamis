@@ -8,8 +8,9 @@ const cache = new Map();
 function formatter(options) {
   const key = locale() + JSON.stringify(options);
   if (!cache.has(key)) {
-    const { format } = new Intl.NumberFormat(locale(), options);
-    // The narrow space that French asks for is hardly visible in this font.
+    const { format } = new Intl.NumberFormat(locale(), { useGrouping: "min2", ...options });
+    // Four digits stay together, or a year would read 1,900. The narrow space
+    // that French asks for is hardly visible in this font.
     cache.set(key, { format: (value) => format(value).replaceAll("\u202f", "\u00a0") });
   }
   return cache.get(key);

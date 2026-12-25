@@ -11,7 +11,7 @@ export class Exporter {
     this.result = null;
   }
 
-  /** A result belongs to the state it was written from. */
+  /** The files written from another source are gone. */
   forget() {
     this.result = null;
   }

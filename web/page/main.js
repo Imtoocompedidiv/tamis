@@ -70,7 +70,7 @@ function drawPlate() {
   const { dialect } = file;
   refill(
     $("plate"),
-    el("div.file-name", {}, el("dt.visually-hidden", {}, text.source), el("dd", {}, file.name, file.fictional && el("span.tag", {}, text.fictional), file.source?.link && el("a.tag", { href: file.source.link }, file.source.name))),
+    el("div.file-name", {}, el("dt.visually-hidden", {}, text.source), el("dd", {}, file.name, file.fictional && el("span.tag", {}, text.fictional), file.publisher && el("a.tag", { href: file.publisher.link }, file.publisher.name))),
     field(text.fileSize, format.size(file.size)),
     field(text.rows, format.count(records)),
     field(text.columnsCount, format.count(file.width)),
@@ -189,8 +189,8 @@ function dialectPanel() {
     event.preventDefault();
     const { elements } = event.currentTarget;
     const chosen = { delimiter: elements.delimiter.value, encoding: elements.encoding.value, header: elements.header.checked };
-    const { source, name, fictional } = file;
-    run(() => session.open(source, { name, fictional }, chosen));
+    const { source, name, fictional, publisher } = file;
+    run(() => session.open(source, { name, fictional, publisher }, chosen));
   };
   return el(
     "form.fields",
