@@ -26,8 +26,11 @@ export function reader(description, module) {
   // The same buffer serves for the whole file. Thousands of new ones would pile
   // up long before the browser takes them back.
   let buffer = new ArrayBuffer(PIECE);
+  // It stays here, where something holds it. Chrome 158 takes a stream for
+  // garbage when only the function that reads it does, and never answers.
+  let stream;
   return async (offset, length, place) => {
-    const stream = openStream(file.slice(offset, offset + length));
+    stream = openStream(file.slice(offset, offset + length));
     const address = place();
     for (let at = 0; at < length; ) {
       const { value, done } = await stream.read(new Uint8Array(buffer, 0, Math.min(PIECE, length - at)));

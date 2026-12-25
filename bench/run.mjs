@@ -88,8 +88,10 @@ async function openBrowser() {
   const browser = await chromium.connectOverCDP(address);
   const close = async () => {
     const gone = once(child, "exit");
-    child.kill();
+    const session = await browser.newBrowserCDPSession();
+    await session.send("Browser.close").catch(() => {});
     await gone;
+    // Some of its processes may still be writing there.
     rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
   };
   return { browser, close };
