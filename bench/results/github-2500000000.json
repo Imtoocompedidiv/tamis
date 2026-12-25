@@ -1,0 +1,61 @@
+{
+  "machine": {
+    "processor": "AMD EPYC 9V74 80-Core Processor",
+    "threads": 4,
+    "memory": 16760320000,
+    "system": "linux"
+  },
+  "file": {
+    "bytes": 2500001792,
+    "rows": 20471898
+  },
+  "runs": 3,
+  "tools": {
+    "tamis": {
+      "read": {
+        "ms": 8045,
+        "peak": 164438016
+      },
+      "filter": {
+        "ms": 6165,
+        "peak": 230010880
+      },
+      "sort": {
+        "ms": 37316,
+        "peak": 459493376
+      },
+      "clean": {
+        "ms": 71837,
+        "peak": 452624384
+      }
+    },
+    "duckdb": {
+      "read": {
+        "ms": 23897,
+        "peak": 1854812160
+      },
+      "count": {
+        "ms": 8322,
+        "peak": 3006627840
+      },
+      "filter": {
+        "ms": 8471,
+        "peak": 3706961920
+      },
+      "sort": {
+        "ms": 21604,
+        "peak": 4819144704
+      }
+    },
+    "papaparse": {
+      "read": {
+        "ms": 26189,
+        "peak": 588345344
+      },
+      "filter": {
+        "ms": 26435,
+        "peak": 445419520
+      }
+    }
+  }
+}

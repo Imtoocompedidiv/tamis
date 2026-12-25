@@ -1,0 +1,67 @@
+{
+  "machine": {
+    "processor": "12th Gen Intel(R) Core(TM) i5-1235U",
+    "threads": 12,
+    "memory": 16869548032,
+    "system": "win32"
+  },
+  "file": {
+    "bytes": 1000013824,
+    "rows": 8213318
+  },
+  "runs": 3,
+  "tools": {
+    "tamis": {
+      "read": {
+        "ms": 2639,
+        "peak": 266481664
+      },
+      "filter": {
+        "ms": 1815,
+        "peak": 343678976
+      },
+      "sort": {
+        "ms": 6352,
+        "peak": 589234176
+      },
+      "clean": {
+        "ms": 17989,
+        "peak": 670912512
+      }
+    },
+    "duckdb": {
+      "read": {
+        "ms": 14386,
+        "peak": 1443008512
+      },
+      "count": {
+        "ms": 4987,
+        "peak": 2273865728
+      },
+      "filter": {
+        "ms": 4732,
+        "peak": 2234654720
+      },
+      "sort": {
+        "ms": 11762,
+        "peak": 3290365952
+      }
+    },
+    "duckdb-threads": {
+      "read": {
+        "error": "Invalid Input Error: CSV Error on Line: 263755",
+        "peak": 979132416
+      }
+    },
+    "papaparse": {
+      "read": {
+        "ms": 13977,
+        "peak": 503287808
+      },
+      "filter": {
+        "ms": 14227,
+        "peak": 517484544
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "machine": {
+    "processor": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "threads": 4,
+    "memory": 16759279616,
+    "system": "linux"
+  },
+  "file": {
+    "bytes": 10000007168,
+    "rows": 81533577
+  },
+  "runs": 1,
+  "tools": {
+    "tamis": {
+      "read": {
+        "ms": 36198,
+        "peak": 228245504
+      },
+      "filter": {
+        "ms": 25527,
+        "peak": 231096320
+      },
+      "sort": {
+        "ms": 547500,
+        "peak": 837705728
+      }
+    }
+  }
+}
