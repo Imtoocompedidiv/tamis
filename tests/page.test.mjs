@@ -262,6 +262,16 @@ test("the export goes straight to the file that was chosen", { skip: name !== "c
       window.showSaveFilePicker = async () => (await navigator.storage.getDirectory()).getFileHandle("chosen.csv", { create: true });
     },
   });
+  const size = () => page.evaluate(async () => (await (await (await navigator.storage.getDirectory()).getFileHandle("chosen.csv")).getFile()).size);
+  // The ledger is long enough for the writing to wait on the disk many times.
+  await settled(page);
+  const total = await rows(page);
+  await page.click("#export");
+  await page.click("[data-key=write]");
+  const told = await page.locator(".outcome").innerText({ timeout: 60_000 });
+  assert.ok(told.startsWith(`${total}, `), told);
+  assert.ok((await size()) > 49e6);
+
   await cleanAndWrite(page);
   await page.click("[data-key=write]");
   await page.waitForSelector(".outcome");
@@ -395,25 +405,22 @@ test("twelve million rows scroll from one end to the other", async (t) => {
   assert.equal((await shown())[0][0], 1);
 });
 
-// Chrome 158 stopped reading after a few hundred pieces of a file, see
-// `web/engine/source.js`. Every search reads this one twice, by the megabyte.
-test("a file on the disk is read a thousand times over", async (t) => {
+// Chrome 158 stopped reading in the middle of a sort, see `web/engine/source.js`.
+test("a large file on the disk is sorted, more than once", async (t) => {
   const folder = mkdtempSync(join(tmpdir(), "tamis-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const file = join(folder, "large.csv");
-  const lines = Array.from({ length: 20_000 }, (_, line) => `${line},${"sieve ".repeat(8)}${line % 7}\n`).join("");
-  for (let part = 0; part < 90; part++) appendFileSync(file, lines);
+  const lines = Array.from({ length: 20_000 }, (_, line) => `${line},${(line * 7919) % 20_000} ${"sieve ".repeat(8)}\n`).join("");
+  for (let part = 0; part < 100; part++) appendFileSync(file, lines);
   const page = await visit(t);
   await settled(page);
   await upload(page, file);
   await page.waitForSelector("text=large.csv");
   await settled(page);
-  const total = await rows(page);
-  for (const text of ["sieve 1", "sieve 2", "sieve 3", "sieve 4", "sieve 5"]) {
-    await page.fill("#search", text);
-    await page.locator("#search").blur();
-    await page.waitForFunction((total) => document.getElementById("rows").textContent.endsWith(` out of ${total}`), total.replace(" rows", ""), { timeout: 60_000 });
+  for (const first of ["0 sieve", "9999 sieve", "0 sieve", "0 sieve", "9999 sieve"]) {
+    await page.click("#head-1 .head-sort");
     await settled(page);
+    assert.ok((await cell(page, 0, 1)).startsWith(first), await cell(page, 0, 1));
   }
 });
 
